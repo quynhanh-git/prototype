@@ -67,11 +67,11 @@
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <div class="font-semibold text-[#FCD0C7] flex items-center gap-1.5">
             <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
-            Live State &amp; Calculation Inspector (Gen Z Cart-to-Order Focus)
+            Live State &amp; Multi-Voucher Stack Inspector (Gen Z Cart-to-Order Focus)
           </div>
-          <span class="text-white/75">Freeship Threshold: <strong class="text-white tabular-nums">150,000 VND</strong> • Base Shipping: <strong class="text-white tabular-nums">24,000 VND</strong></span>
+          <span class="text-white/75">Standard Ship: <strong class="text-white tabular-nums">24,000 VND</strong> • Express Ship: <strong class="text-white tabular-nums">32,000 VND</strong></span>
         </div>
-        <div id="inspector-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+        <div id="inspector-grid" class="grid grid-cols-2 sm:grid-cols-6 gap-2"></div>
       </div>
     </div>
   </header>
@@ -119,8 +119,8 @@
   <script>
     // --- Grounded Catalog & Constants (VND, aligned with Visit Sample distributions) ---
     const FREESHIP_THRESHOLD = 150000;
-    const BASE_SHIPPING_FEE = 24000;
-    const EXPRESS_SURCHARGE = 10000;
+    const STANDARD_SHIPPING_FEE = 24000;
+    const EXPRESS_SHIPPING_FEE = 32000;
 
     const PRODUCTS = [
       {
@@ -214,10 +214,19 @@
 
     const ALL_ITEMS = [...PRODUCTS, ...REPLENISHERS];
 
-    const VOUCHERS = [
-      { id: 'V5', code: 'SHOP5K', discount: 5000, minSpend: 0, label: '5,000 VND off any order' },
-      { id: 'V10', code: 'SAVE10K', discount: 10000, minSpend: 120000, label: '10,000 VND off orders from 120,000 VND' },
-      { id: 'V20', code: 'SAVE20K', discount: 20000, minSpend: 200000, label: '20,000 VND off orders from 200,000 VND' }
+    // Grab-style Stackable Order Vouchers (Platform slot + Stackable Shop/Essential slot)
+    const ORDER_VOUCHERS = [
+      { id: 'V5', slot: 'platform', code: 'SHOP5K', discount: 5000, minSpend: 0, label: 'Platform: 5,000 VND off any order' },
+      { id: 'V10', slot: 'platform', code: 'SAVE10K', discount: 10000, minSpend: 120000, label: 'Platform: 10,000 VND off from 120,000 VND' },
+      { id: 'V20', slot: 'platform', code: 'SAVE20K', discount: 20000, minSpend: 200000, label: 'Platform: 20,000 VND off from 200,000 VND' },
+      { id: 'VSHOP5', slot: 'shop', code: 'STACK5K', discount: 5000, minSpend: 80000, label: 'Shop Bonus (Stackable): +5,000 VND off from 80,000 VND' }
+    ];
+
+    // Method-Specific Shipping Vouchers (Stackable with Order Vouchers!)
+    const SHIPPING_VOUCHERS = [
+      { id: 'SHIP15K', code: 'SHIP15K', maxDiscount: 15000, minSpend: 80000, methods: ['standard', 'express'], label: 'Standard & Express: 15,000 VND off shipping (min 80k)' },
+      { id: 'FREESHIP_STD', code: 'FREESHIP150', maxDiscount: 24000, minSpend: 150000, methods: ['standard', 'express'], label: 'Standard Free (24k off) / Express -24k (min 150k)' },
+      { id: 'FREESHIP_EXP', code: 'EXPRESSSHIP', maxDiscount: 32000, minSpend: 200000, methods: ['express', 'standard'], label: 'Express & Instant Free: up to 32,000 VND off (min 200k)' }
     ];
 
     const PAYMENT_METHODS = [
@@ -238,8 +247,10 @@
         { id: 'p1', qty: 1, selected: true }
       ],
       autoApplyVoucher: true,
-      manualVoucherId: null, // used only when autoApplyVoucher is false
-      voucherDrawerOpen: false,
+      manualPlatformVoucherId: null,
+      manualShopVoucherId: null,
+      manualShippingVoucherId: null,
+      voucherDrawerOpen: true, // Open by default in Cart so multi-voucher stacking is immediately visible
       deliverySpeed: 'standard', // 'standard' | 'express'
       paymentMethod: 'ShopeePay',
       address: {
@@ -277,29 +288,59 @@
       const missingForFreeship = hasSelected ? Math.max(0, FREESHIP_THRESHOLD - basketValue) : FREESHIP_THRESHOLD;
       const freeshipMet = hasSelected && missingForFreeship === 0;
 
-      const baseShipping = !hasSelected ? 0 : (freeshipMet ? 0 : BASE_SHIPPING_FEE);
-      const expressFee = (hasSelected && state.deliverySpeed === 'express') ? EXPRESS_SURCHARGE : 0;
-      const shippingFee = baseShipping + expressFee;
-      const freeshipSaved = freeshipMet ? BASE_SHIPPING_FEE : 0;
+      const rawShippingFee = !hasSelected
+        ? 0
+        : (state.deliverySpeed === 'express' ? EXPRESS_SHIPPING_FEE : STANDARD_SHIPPING_FEE);
 
-      // Eligible vouchers
-      const eligibleVouchers = VOUCHERS.filter(v => hasSelected && basketValue >= v.minSpend);
-      const bestVoucher = eligibleVouchers.length > 0
-        ? eligibleVouchers.reduce((best, curr) => curr.discount > best.discount ? curr : best, eligibleVouchers[0])
+      // Eligible Order Vouchers (Platform + Stackable Shop)
+      const eligiblePlatformVouchers = ORDER_VOUCHERS.filter(v => v.slot === 'platform' && hasSelected && basketValue >= v.minSpend);
+      const eligibleShopVouchers = ORDER_VOUCHERS.filter(v => v.slot === 'shop' && hasSelected && basketValue >= v.minSpend);
+
+      const bestPlatformVoucher = eligiblePlatformVouchers.length > 0
+        ? eligiblePlatformVouchers.reduce((best, curr) => curr.discount > best.discount ? curr : best, eligiblePlatformVouchers[0])
+        : null;
+      const bestShopVoucher = eligibleShopVouchers.length > 0 ? eligibleShopVouchers[0] : null;
+
+      // Eligible Shipping Vouchers for current deliverySpeed
+      const eligibleShippingVouchers = SHIPPING_VOUCHERS.filter(
+        sv => hasSelected && basketValue >= sv.minSpend && sv.methods.includes(state.deliverySpeed)
+      );
+      const bestShippingVoucher = eligibleShippingVouchers.length > 0
+        ? eligibleShippingVouchers.reduce((best, curr) => {
+            const bestSave = Math.min(rawShippingFee, best.maxDiscount);
+            const currSave = Math.min(rawShippingFee, curr.maxDiscount);
+            return currSave > bestSave ? curr : best;
+          }, eligibleShippingVouchers[0])
         : null;
 
-      let appliedVoucher = null;
+      let appliedPlatformVoucher = null;
+      let appliedShopVoucher = null;
+      let appliedShippingVoucher = null;
+
       if (hasSelected) {
         if (state.autoApplyVoucher) {
-          appliedVoucher = bestVoucher;
-        } else if (state.manualVoucherId) {
-          const found = eligibleVouchers.find(v => v.id === state.manualVoucherId);
-          appliedVoucher = found || null;
+          appliedPlatformVoucher = bestPlatformVoucher;
+          appliedShopVoucher = bestShopVoucher;
+          appliedShippingVoucher = bestShippingVoucher;
+        } else {
+          appliedPlatformVoucher = eligiblePlatformVouchers.find(v => v.id === state.manualPlatformVoucherId) || null;
+          appliedShopVoucher = eligibleShopVouchers.find(v => v.id === state.manualShopVoucherId) || null;
+          appliedShippingVoucher = eligibleShippingVouchers.find(sv => sv.id === state.manualShippingVoucherId) || null;
         }
       }
 
-      const voucherDiscount = appliedVoucher ? appliedVoucher.discount : 0;
-      const totalToPay = hasSelected ? Math.max(0, basketValue - voucherDiscount + shippingFee) : 0;
+      const appliedOrderVouchers = [appliedPlatformVoucher, appliedShopVoucher].filter(Boolean);
+      const orderVoucherDiscount = Math.min(
+        basketValue,
+        appliedOrderVouchers.reduce((sum, v) => sum + v.discount, 0)
+      );
+      const shippingDiscount = appliedShippingVoucher
+        ? Math.min(rawShippingFee, appliedShippingVoucher.maxDiscount)
+        : 0;
+      const finalShippingFee = Math.max(0, rawShippingFee - shippingDiscount);
+      const totalSaved = orderVoucherDiscount + shippingDiscount;
+      const totalVouchersCount = appliedOrderVouchers.length + (appliedShippingVoucher ? 1 : 0);
+      const totalToPay = hasSelected ? Math.max(0, basketValue - orderVoucherDiscount + finalShippingFee) : 0;
 
       return {
         selectedEntries,
@@ -307,14 +348,19 @@
         basketValue,
         missingForFreeship,
         freeshipMet,
-        baseShipping,
-        expressFee,
-        shippingFee,
-        freeshipSaved,
-        eligibleVouchers,
-        bestVoucher,
-        appliedVoucher,
-        voucherDiscount,
+        rawShippingFee,
+        shippingDiscount,
+        finalShippingFee,
+        eligiblePlatformVouchers,
+        eligibleShopVouchers,
+        eligibleShippingVouchers,
+        appliedPlatformVoucher,
+        appliedShopVoucher,
+        appliedShippingVoucher,
+        appliedOrderVouchers,
+        orderVoucherDiscount,
+        totalSaved,
+        totalVouchersCount,
         totalToPay
       };
     }
@@ -345,6 +391,13 @@
       render();
     }
 
+    function syncManualFromAuto() {
+      const p = calculatePricing();
+      state.manualPlatformVoucherId = p.appliedPlatformVoucher ? p.appliedPlatformVoucher.id : null;
+      state.manualShopVoucherId = p.appliedShopVoucher ? p.appliedShopVoucher.id : null;
+      state.manualShippingVoucherId = p.appliedShippingVoucher ? p.appliedShippingVoucher.id : null;
+    }
+
     // --- Render Functions ---
     function renderHeaderAndStepper() {
       const badge = document.getElementById('header-cart-badge');
@@ -354,22 +407,30 @@
       if (state.inspectorOpen) {
         inspector.classList.remove('hidden');
         const p = calculatePricing();
+        const voucherCodes = [
+          ...p.appliedOrderVouchers.map(v => v.code),
+          p.appliedShippingVoucher ? p.appliedShippingVoucher.code : null
+        ].filter(Boolean);
         document.getElementById('inspector-grid').innerHTML = `
           <div class="bg-white/10 rounded-lg p-2">
             <div class="text-white/70 text-[11px]">Basket Value</div>
             <div class="font-bold tabular-nums">${formatVND(p.basketValue)}</div>
           </div>
           <div class="bg-white/10 rounded-lg p-2">
-            <div class="text-white/70 text-[11px]">Missing for Freeship</div>
-            <div class="font-bold tabular-nums ${p.freeshipMet ? 'text-emerald-300' : 'text-[#FCD0C7]'}">${p.hasSelected ? formatVND(p.missingForFreeship) : formatVND(FREESHIP_THRESHOLD)}</div>
+            <div class="text-white/70 text-[11px]">Delivery Mode</div>
+            <div class="font-bold capitalize">${state.deliverySpeed} (${formatVND(p.rawShippingFee)})</div>
           </div>
           <div class="bg-white/10 rounded-lg p-2">
-            <div class="text-white/70 text-[11px]">Shipping Fee</div>
-            <div class="font-bold tabular-nums">${formatVND(p.shippingFee)}</div>
+            <div class="text-white/70 text-[11px]">Stacked Vouchers (${p.totalVouchersCount})</div>
+            <div class="font-bold text-[#E0A800] truncate">${voucherCodes.length ? voucherCodes.join(' + ') : 'None'}</div>
           </div>
           <div class="bg-white/10 rounded-lg p-2">
-            <div class="text-white/70 text-[11px]">Applied Voucher</div>
-            <div class="font-bold tabular-nums text-[#E0A800]">${p.appliedVoucher ? `${p.appliedVoucher.code} (-${formatVND(p.voucherDiscount)})` : 'None (0 VND)'}</div>
+            <div class="text-white/70 text-[11px]">Order / Ship Saved</div>
+            <div class="font-bold tabular-nums text-emerald-300">-${formatVND(p.orderVoucherDiscount)} / -${formatVND(p.shippingDiscount)}</div>
+          </div>
+          <div class="bg-white/10 rounded-lg p-2">
+            <div class="text-white/70 text-[11px]">Net Shipping</div>
+            <div class="font-bold tabular-nums">${formatVND(p.finalShippingFee)}</div>
           </div>
           <div class="bg-white/15 rounded-lg p-2 border border-white/20">
             <div class="text-white/80 text-[11px]">Total to Pay</div>
@@ -413,7 +474,6 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <!-- Left: Product Showcase -->
           <div class="lg:col-span-8 space-y-4">
-            <!-- Catalog Selector Strip -->
             <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-xs">
               <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2.5 px-1">Select a Real-Need Product to Test</div>
               <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -430,7 +490,6 @@
               </div>
             </div>
 
-            <!-- Active Product Detail Card -->
             <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
               <div class="grid grid-cols-1 sm:grid-cols-12 gap-5">
                 <div class="sm:col-span-5">
@@ -451,7 +510,7 @@
                     <h1 class="text-lg sm:text-xl font-bold text-slate-900 mt-1.5">${active.name}</h1>
                     <div class="mt-2 flex items-baseline gap-2">
                       <span class="text-2xl font-extrabold text-[#EE4D2D] tabular-nums">${formatVND(active.price)}</span>
-                      <span class="text-xs text-slate-500">Transparent price • No hidden fees</span>
+                      <span class="text-xs text-slate-500">Transparent price • Stackable vouchers</span>
                     </div>
 
                     <div class="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-700 space-y-1.5">
@@ -459,10 +518,9 @@
                         <i data-lucide="info" class="w-3.5 h-3.5 text-[#0D2146]"></i> Key Specs &amp; Delivery
                       </div>
                       <p>${active.specs}</p>
-                      <p class="text-slate-600">Estimated delivery: <strong class="text-slate-900">${active.deliveryDays}</strong> • Free shipping on carts from <strong>150,000 VND</strong>.</p>
+                      <p class="text-slate-600">Estimated delivery: <strong class="text-slate-900">${active.deliveryDays}</strong> • Shipping vouchers apply to both Standard &amp; Express.</p>
                     </div>
 
-                    <!-- Verified Review Summary (Addresses 15.6% Quality Uncertainty) -->
                     <div class="mt-3 p-3 rounded-xl bg-amber-50/70 border border-amber-200/70 text-xs">
                       <div class="flex items-center justify-between">
                         <span class="font-semibold text-slate-900 flex items-center gap-1">
@@ -474,7 +532,6 @@
                     </div>
                   </div>
 
-                  <!-- Quantity & Add to Cart -->
                   <div class="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center gap-3">
                     <div class="flex items-center border border-slate-300 rounded-xl bg-white">
                       <button type="button" id="prod-qty-minus" class="w-9 h-10 flex items-center justify-center text-slate-700 hover:bg-slate-100 rounded-l-xl font-bold" aria-label="Decrease quantity">-</button>
@@ -502,7 +559,7 @@
               </div>
 
               ${state.cart.length === 0 ? `
-                <p class="text-xs text-slate-500 py-3">Your cart is empty. Add an item to test Freeship &amp; Auto-Voucher logic.</p>
+                <p class="text-xs text-slate-500 py-3">Your cart is empty. Add an item to test multi-voucher stacking &amp; shipping vouchers.</p>
               ` : `
                 <div class="space-y-2 max-h-48 overflow-y-auto pr-1">
                   ${state.cart.map(entry => {
@@ -524,10 +581,10 @@
               <div class="p-3 rounded-xl ${p.freeshipMet ? 'bg-emerald-50 border border-emerald-200' : 'bg-[#FCD0C7]/35 border border-[#FCD0C7]'} text-xs">
                 ${p.freeshipMet ? `
                   <div class="font-semibold text-emerald-800 flex items-center gap-1.5">
-                    <i data-lucide="truck" class="w-4 h-4"></i> Free Shipping Unlocked!
+                    <i data-lucide="truck" class="w-4 h-4"></i> Freeship Tier Unlocked!
                   </div>
                 ` : `
-                  <div class="font-semibold text-[#C2410C]">${formatVND(p.missingForFreeship)} away from Free Shipping</div>
+                  <div class="font-semibold text-[#C2410C]">${formatVND(p.missingForFreeship)} away from 150k Freeship</div>
                 `}
                 <div class="w-full h-2 bg-white/80 rounded-full overflow-hidden mt-2">
                   <div class="h-full transition-all duration-300 ${p.freeshipMet ? 'bg-emerald-600' : 'bg-[#EE4D2D]'}" style="width: ${Math.min(100, Math.round((p.basketValue / FREESHIP_THRESHOLD) * 100))}%"></div>
@@ -535,7 +592,7 @@
               </div>
 
               <button type="button" id="go-to-cart-btn" class="w-full h-10 rounded-xl bg-[#0D2146] hover:bg-[#163266] text-white text-sm font-semibold flex items-center justify-center gap-2 transition">
-                <span>View Cart &amp; Vouchers</span>
+                <span>View Cart &amp; Stack Vouchers</span>
                 <i data-lucide="arrow-right" class="w-4 h-4"></i>
               </button>
             </div>
@@ -550,34 +607,36 @@
 
       return `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <!-- Left: Cart Items & Real-Need Freeship Helper -->
-          <div class="lg:col-span-8 space-y-4">
+          <!-- Left: Cart Items, Freeship Helper & Delivery Preview -->
+          <div class="lg:col-span-7 space-y-4">
             <div class="flex items-center justify-between">
               <button type="button" data-nav-step="product" class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D2146] hover:text-[#EE4D2D]">
                 <i data-lucide="arrow-left" class="w-4 h-4"></i> Back to Products
               </button>
-              <span class="text-xs text-slate-500">All prices &amp; shipping shown transparently</span>
+              <span class="text-xs text-slate-500">Stack Order + Shipping Vouchers</span>
             </div>
 
             <!-- Smart Freeship Progress Banner -->
-            <div class="bg-white rounded-2xl border ${p.freeshipMet ? 'border-emerald-300' : 'border-[#FCD0C7]'} p-4 shadow-xs">
+            <div class="bg-white rounded-2xl border ${p.finalShippingFee === 0 && p.hasSelected ? 'border-emerald-300' : 'border-[#FCD0C7]'} p-4 shadow-xs">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2.5">
-                  <div class="w-9 h-9 rounded-xl ${p.freeshipMet ? 'bg-emerald-100 text-emerald-700' : 'bg-[#FCD0C7] text-[#C2410C]'} flex items-center justify-center shrink-0">
+                  <div class="w-9 h-9 rounded-xl ${p.finalShippingFee === 0 && p.hasSelected ? 'bg-emerald-100 text-emerald-700' : 'bg-[#FCD0C7] text-[#C2410C]'} flex items-center justify-center shrink-0">
                     <i data-lucide="truck" class="w-5 h-5"></i>
                   </div>
                   <div>
                     <div class="text-sm font-bold text-slate-900">
                       ${!p.hasSelected
-                        ? 'Select items to unlock Free Shipping (150,000 VND)'
-                        : p.freeshipMet
-                          ? 'Free Standard Shipping Unlocked! (Saved 24,000 VND)'
-                          : `Add ${formatVND(p.missingForFreeship)} more for Free Shipping`}
+                        ? 'Select items to unlock Shipping Vouchers'
+                        : p.finalShippingFee === 0
+                          ? `Free ${state.deliverySpeed === 'express' ? 'Express' : 'Standard'} Shipping Applied!`
+                          : p.freeshipMet
+                            ? `Express Shipping Reduced to ${formatVND(p.finalShippingFee)} (Saved ${formatVND(p.shippingDiscount)})`
+                            : `Add ${formatVND(p.missingForFreeship)} more to unlock 150k Freeship`}
                     </div>
                     <div class="text-xs text-slate-600">
-                      ${p.freeshipMet
-                        ? 'Your shipping fee is now 0 VND for Standard Delivery.'
-                        : 'Current shipping fee: 24,000 VND. Reach 150,000 VND to waive it.'}
+                      ${p.hasSelected
+                        ? `Current ${state.deliverySpeed === 'express' ? 'Express' : 'Standard'} fee: ${formatVND(p.rawShippingFee)} → Net: ${p.finalShippingFee === 0 ? 'FREE' : formatVND(p.finalShippingFee)}`
+                        : 'Shipping vouchers work for both Standard (24k) and Express (32k).'}
                     </div>
                   </div>
                 </div>
@@ -587,7 +646,6 @@
                 <div class="h-full transition-all duration-300 ${p.freeshipMet ? 'bg-emerald-600' : 'bg-[#EE4D2D]'}" style="width: ${progressPct}%"></div>
               </div>
 
-              <!-- Optional Real-Need Daily Essentials Add-ons (only when unmet) -->
               ${!p.freeshipMet && p.hasSelected ? `
                 <div class="mt-3 pt-3 border-t border-slate-100">
                   <div class="text-xs font-semibold text-slate-700 mb-2">Need any daily essentials? Add only what you use:</div>
@@ -647,57 +705,123 @@
                 `;
               }).join('')}
             </div>
+
+            <!-- Delivery Method Selector (Synced with Checkout) -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h2 class="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                  <i data-lucide="zap" class="w-4 h-4 text-[#EE4D2D]"></i> Delivery Method (Shipping Vouchers Apply to Both)
+                </h2>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button type="button" data-delivery-speed="standard" class="text-left p-3 rounded-xl border transition ${state.deliverySpeed === 'standard' ? 'border-[#EE4D2D] bg-[#FCD0C7]/25 ring-1 ring-[#EE4D2D]' : 'border-slate-200 hover:border-slate-300'}">
+                  <div class="flex justify-between items-center text-xs font-bold text-slate-900">
+                    <span>Standard (3 days)</span>
+                    <span class="tabular-nums">${formatVND(STANDARD_SHIPPING_FEE)}</span>
+                  </div>
+                  <div class="text-[11px] text-slate-600 mt-0.5">Free at 150k with FREESHIP150</div>
+                </button>
+                <button type="button" data-delivery-speed="express" class="text-left p-3 rounded-xl border transition ${state.deliverySpeed === 'express' ? 'border-[#EE4D2D] bg-[#FCD0C7]/25 ring-1 ring-[#EE4D2D]' : 'border-slate-200 hover:border-slate-300'}">
+                  <div class="flex justify-between items-center text-xs font-bold text-slate-900">
+                    <span>Express / Instant (1-2 days)</span>
+                    <span class="tabular-nums">${formatVND(EXPRESS_SHIPPING_FEE)}</span>
+                  </div>
+                  <div class="text-[11px] text-slate-600 mt-0.5">Up to 24k–32k off with Shipping Vouchers</div>
+                </button>
+              </div>
+            </div>
           </div>
 
-          <!-- Right: Auto-Apply Voucher & Cost Breakdown -->
-          <div class="lg:col-span-4 space-y-4">
-            <!-- Auto-Apply Voucher Card -->
+          <!-- Right: Multi-Voucher Stack & Transparent Cost Breakdown -->
+          <div class="lg:col-span-5 space-y-4">
             <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
                   <i data-lucide="ticket" class="w-4 h-4 text-[#EE4D2D]"></i>
-                  <span class="text-sm font-bold text-slate-900">Shopee Vouchers</span>
+                  <span class="text-sm font-bold text-slate-900">Multi-Voucher Stack</span>
+                  ${p.totalVouchersCount > 0 ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">${p.totalVouchersCount} Applied</span>` : ''}
                 </div>
                 <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-semibold text-[#0D2146]">
                   <input type="checkbox" id="auto-voucher-toggle" ${state.autoApplyVoucher ? 'checked' : ''} class="w-4 h-4 accent-[#EE4D2D] rounded" />
-                  <span>Auto-Apply Best</span>
+                  <span>Auto-Stack Best</span>
                 </label>
               </div>
 
-              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                ${p.appliedVoucher ? `
-                  <div class="flex items-center justify-between">
-                    <span class="font-bold text-[#0D2146]">${p.appliedVoucher.code} Applied</span>
-                    <span class="font-bold text-emerald-700 tabular-nums">-${formatVND(p.voucherDiscount)}</span>
-                  </div>
-                  <div class="text-slate-600 mt-0.5">${p.appliedVoucher.label}</div>
+              <!-- Applied Stack Summary -->
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+                ${p.totalVouchersCount > 0 ? `
+                  ${p.appliedOrderVouchers.map(v => `
+                    <div class="flex items-center justify-between">
+                      <span class="font-semibold text-[#0D2146]">${v.code} <span class="text-[11px] font-normal text-slate-500">(${v.slot === 'shop' ? 'Shop Stackable' : 'Platform'})</span></span>
+                      <span class="font-bold text-emerald-700 tabular-nums">-${formatVND(v.discount)}</span>
+                    </div>
+                  `).join('')}
+                  ${p.appliedShippingVoucher ? `
+                    <div class="flex items-center justify-between">
+                      <span class="font-semibold text-[#0D2146]">${p.appliedShippingVoucher.code} <span class="text-[11px] font-normal text-slate-500">(Shipping)</span></span>
+                      <span class="font-bold text-emerald-700 tabular-nums">-${formatVND(p.shippingDiscount)}</span>
+                    </div>
+                  ` : ''}
                 ` : `
-                  <div class="text-slate-600">${p.hasSelected ? 'No voucher selected.' : 'Select an item to apply vouchers.'}</div>
+                  <div class="text-slate-600">${p.hasSelected ? 'No vouchers selected. Pick eligible vouchers below.' : 'Select an item to apply vouchers.'}</div>
                 `}
               </div>
 
-              <button type="button" id="toggle-voucher-list-btn" class="w-full text-xs font-semibold text-[#EE4D2D] hover:text-[#C2410C] flex items-center justify-between py-1">
-                <span>${state.voucherDrawerOpen ? 'Hide Voucher Options' : 'Compare / Switch Vouchers'}</span>
+              <button type="button" id="toggle-voucher-list-btn" class="w-full text-xs font-semibold text-[#EE4D2D] hover:text-[#C2410C] flex items-center justify-between py-0.5">
+                <span>${state.voucherDrawerOpen ? 'Hide Stackable Vouchers' : 'Select / Stack Multiple Vouchers'}</span>
                 <i data-lucide="${state.voucherDrawerOpen ? 'chevron-up' : 'chevron-down'}" class="w-4 h-4"></i>
               </button>
 
               ${state.voucherDrawerOpen ? `
-                <div class="space-y-2 pt-1">
-                  ${VOUCHERS.map(v => {
-                    const isEligible = p.hasSelected && p.basketValue >= v.minSpend;
-                    const isSelected = p.appliedVoucher && p.appliedVoucher.id === v.id;
-                    const missing = Math.max(0, v.minSpend - p.basketValue);
-                    return `
-                      <button type="button" data-pick-voucher="${v.id}" ${!isEligible ? 'disabled' : ''} class="w-full text-left p-2.5 rounded-xl border text-xs transition ${isSelected ? 'border-[#EE4D2D] bg-[#FCD0C7]/25' : isEligible ? 'border-slate-200 hover:border-slate-300 bg-white' : 'border-slate-100 bg-slate-50 opacity-65 cursor-not-allowed'}">
-                        <div class="flex items-center justify-between font-bold">
-                          <span class="text-slate-900">${v.code} (-${formatVND(v.discount)})</span>
-                          <span class="${isSelected ? 'text-[#EE4D2D]' : isEligible ? 'text-emerald-700' : 'text-slate-500'}">${isSelected ? 'Applied' : isEligible ? 'Eligible' : `Need +${formatVND(missing)}`}</span>
-                        </div>
-                        <div class="text-[11px] text-slate-600 mt-0.5">${v.label}</div>
-                      </button>
-                    `;
-                  }).join('')}
-                  <button type="button" data-pick-voucher="NONE" class="w-full text-center py-1.5 rounded-lg border border-slate-200 text-[11px] font-medium text-slate-600 hover:bg-slate-50">Remove Voucher</button>
+                <div class="space-y-3 pt-1">
+                  <!-- Order Discount Vouchers -->
+                  <div>
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">1. Order Discount Vouchers (Platform + Shop Stack)</div>
+                    <div class="space-y-1.5">
+                      ${ORDER_VOUCHERS.map(v => {
+                        const isEligible = p.hasSelected && p.basketValue >= v.minSpend;
+                        const isSelected = p.appliedOrderVouchers.some(av => av.id === v.id);
+                        const missing = Math.max(0, v.minSpend - p.basketValue);
+                        return `
+                          <button type="button" data-toggle-order-voucher="${v.id}" ${!isEligible ? 'disabled' : ''} class="w-full text-left p-2.5 rounded-xl border text-xs transition ${isSelected ? 'border-[#EE4D2D] bg-[#FCD0C7]/25' : isEligible ? 'border-slate-200 hover:border-slate-300 bg-white' : 'border-slate-100 bg-slate-50 opacity-65 cursor-not-allowed'}">
+                            <div class="flex items-center justify-between font-bold">
+                              <span class="text-slate-900 flex items-center gap-1.5">
+                                <span class="w-4 h-4 rounded border flex items-center justify-center text-[10px] ${isSelected ? 'bg-[#EE4D2D] border-[#EE4D2D] text-white' : 'border-slate-300 bg-white'}">${isSelected ? '✓' : ''}</span>
+                                ${v.code} (-${formatVND(v.discount)})
+                              </span>
+                              <span class="${isSelected ? 'text-[#EE4D2D]' : isEligible ? 'text-emerald-700' : 'text-slate-500'}">${isSelected ? 'Applied' : isEligible ? 'Stackable' : `Need +${formatVND(missing)}`}</span>
+                            </div>
+                            <div class="text-[11px] text-slate-600 mt-0.5 pl-5">${v.label}</div>
+                          </button>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+
+                  <!-- Shipping Vouchers -->
+                  <div>
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">2. Shipping Vouchers (${state.deliverySpeed === 'express' ? 'Express' : 'Standard'})</div>
+                    <div class="space-y-1.5">
+                      ${SHIPPING_VOUCHERS.map(sv => {
+                        const isEligible = p.hasSelected && p.basketValue >= sv.minSpend && sv.methods.includes(state.deliverySpeed);
+                        const isSelected = p.appliedShippingVoucher && p.appliedShippingVoucher.id === sv.id;
+                        const missing = Math.max(0, sv.minSpend - p.basketValue);
+                        const previewSave = Math.min(p.rawShippingFee, sv.maxDiscount);
+                        return `
+                          <button type="button" data-toggle-ship-voucher="${sv.id}" ${!isEligible ? 'disabled' : ''} class="w-full text-left p-2.5 rounded-xl border text-xs transition ${isSelected ? 'border-[#0D2146] bg-[#0D2146]/5 ring-1 ring-[#0D2146]' : isEligible ? 'border-slate-200 hover:border-slate-300 bg-white' : 'border-slate-100 bg-slate-50 opacity-65 cursor-not-allowed'}">
+                            <div class="flex items-center justify-between font-bold">
+                              <span class="text-slate-900 flex items-center gap-1.5">
+                                <span class="w-4 h-4 rounded border flex items-center justify-center text-[10px] ${isSelected ? 'bg-[#0D2146] border-[#0D2146] text-white' : 'border-slate-300 bg-white'}">${isSelected ? '✓' : ''}</span>
+                                ${sv.code} (-${formatVND(previewSave || sv.maxDiscount)})
+                              </span>
+                              <span class="${isSelected ? 'text-[#0D2146]' : isEligible ? 'text-emerald-700' : 'text-slate-500'}">${isSelected ? 'Applied' : isEligible ? 'Eligible' : `Need +${formatVND(missing)}`}</span>
+                            </div>
+                            <div class="text-[11px] text-slate-600 mt-0.5 pl-5">${sv.label}</div>
+                          </button>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
                 </div>
               ` : ''}
             </div>
@@ -711,15 +835,22 @@
                   <span class="font-semibold text-slate-900 tabular-nums">${formatVND(p.basketValue)}</span>
                 </div>
                 <div class="flex justify-between text-slate-600">
-                  <span>Voucher Discount</span>
-                  <span class="font-semibold ${p.voucherDiscount > 0 ? 'text-emerald-700' : 'text-slate-500'} tabular-nums">-${formatVND(p.voucherDiscount)}</span>
+                  <span>Order Vouchers (${p.appliedOrderVouchers.length} applied)</span>
+                  <span class="font-semibold ${p.orderVoucherDiscount > 0 ? 'text-emerald-700' : 'text-slate-500'} tabular-nums">-${formatVND(p.orderVoucherDiscount)}</span>
                 </div>
                 <div class="flex justify-between text-slate-600">
-                  <span>Shipping Fee (Standard)</span>
-                  <span class="font-semibold ${p.freeshipMet ? 'text-emerald-700' : 'text-slate-900'} tabular-nums">${p.hasSelected ? (p.baseShipping === 0 ? 'FREE (0 VND)' : formatVND(p.baseShipping)) : '0 VND'}</span>
+                  <span>Shipping (${state.deliverySpeed === 'express' ? 'Express' : 'Standard'})</span>
+                  <span class="font-semibold text-slate-900 tabular-nums">${formatVND(p.rawShippingFee)}</span>
+                </div>
+                <div class="flex justify-between text-slate-600">
+                  <span>Shipping Voucher (${p.appliedShippingVoucher ? p.appliedShippingVoucher.code : 'None'})</span>
+                  <span class="font-semibold ${p.shippingDiscount > 0 ? 'text-emerald-700' : 'text-slate-500'} tabular-nums">-${formatVND(p.shippingDiscount)}</span>
                 </div>
                 <div class="pt-2.5 border-t border-slate-200 flex justify-between items-baseline">
-                  <span class="text-sm font-bold text-slate-900">Total to Pay</span>
+                  <div>
+                    <div class="text-sm font-bold text-slate-900">Total to Pay</div>
+                    ${p.totalSaved > 0 ? `<div class="text-[11px] font-semibold text-emerald-700 tabular-nums">Total saved: ${formatVND(p.totalSaved)}</div>` : ''}
+                  </div>
                   <span class="text-lg font-extrabold text-[#EE4D2D] tabular-nums">${formatVND(p.totalToPay)}</span>
                 </div>
               </div>
@@ -743,9 +874,9 @@
           <div class="lg:col-span-8 space-y-4">
             <div class="flex items-center justify-between">
               <button type="button" data-nav-step="cart" class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D2146] hover:text-[#EE4D2D]">
-                <i data-lucide="arrow-left" class="w-4 h-4"></i> Back to Cart
+                <i data-lucide="arrow-left" class="w-4 h-4"></i> Back to Cart &amp; Vouchers
               </button>
-              <span class="text-xs text-slate-500">All changes stay synced with your Cart</span>
+              <span class="text-xs text-slate-500">Shipping vouchers update automatically per method</span>
             </div>
 
             <!-- Delivery Address -->
@@ -772,26 +903,39 @@
               `}
             </div>
 
-            <!-- Delivery Speed -->
+            <!-- Delivery Speed (with live shipping voucher preview) -->
             <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2.5">
               <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <i data-lucide="truck" class="w-4 h-4 text-[#EE4D2D]"></i> Delivery Option
               </h2>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button type="button" data-delivery-speed="standard" class="text-left p-3 rounded-xl border transition ${state.deliverySpeed === 'standard' ? 'border-[#EE4D2D] bg-[#FCD0C7]/25' : 'border-slate-200 hover:border-slate-300'}">
-                  <div class="flex justify-between items-center text-xs font-bold text-slate-900">
-                    <span>Standard (3 days)</span>
-                    <span class="${p.freeshipMet ? 'text-emerald-700' : 'text-slate-900'} tabular-nums">${p.freeshipMet ? 'FREE' : formatVND(BASE_SHIPPING_FEE)}</span>
-                  </div>
-                  <div class="text-[11px] text-slate-600 mt-1">Eligible for 150,000 VND Freeship</div>
-                </button>
-                <button type="button" data-delivery-speed="express" class="text-left p-3 rounded-xl border transition ${state.deliverySpeed === 'express' ? 'border-[#EE4D2D] bg-[#FCD0C7]/25' : 'border-slate-200 hover:border-slate-300'}">
-                  <div class="flex justify-between items-center text-xs font-bold text-slate-900">
-                    <span>Express (1-2 days)</span>
-                    <span class="text-slate-900 tabular-nums">+${formatVND(EXPRESS_SURCHARGE)}</span>
-                  </div>
-                  <div class="text-[11px] text-slate-600 mt-1">Priority dispatch (+10,000 VND surcharge)</div>
-                </button>
+                ${['standard', 'express'].map(speed => {
+                  const baseFee = speed === 'express' ? EXPRESS_SHIPPING_FEE : STANDARD_SHIPPING_FEE;
+                  const bestSv = SHIPPING_VOUCHERS
+                    .filter(sv => p.hasSelected && p.basketValue >= sv.minSpend && sv.methods.includes(speed))
+                    .reduce((best, curr) => {
+                      if (!best) return curr;
+                      return Math.min(baseFee, curr.maxDiscount) > Math.min(baseFee, best.maxDiscount) ? curr : best;
+                    }, null);
+                  const activeSv = state.autoApplyVoucher ? bestSv : p.appliedShippingVoucher;
+                  const svSave = activeSv && activeSv.methods.includes(speed) ? Math.min(baseFee, activeSv.maxDiscount) : 0;
+                  const netFee = Math.max(0, baseFee - svSave);
+                  const isSel = state.deliverySpeed === speed;
+                  return `
+                    <button type="button" data-delivery-speed="${speed}" class="text-left p-3 rounded-xl border transition ${isSel ? 'border-[#EE4D2D] bg-[#FCD0C7]/25 ring-1 ring-[#EE4D2D]' : 'border-slate-200 hover:border-slate-300'}">
+                      <div class="flex justify-between items-center text-xs font-bold text-slate-900">
+                        <span>${speed === 'express' ? 'Express / Instant (1-2 days)' : 'Standard (3 days)'}</span>
+                        <span class="tabular-nums ${netFee === 0 ? 'text-emerald-700' : 'text-slate-900'}">
+                          ${svSave > 0 ? `<span class="line-through text-slate-400 font-normal mr-1">${formatVND(baseFee)}</span>` : ''}
+                          ${netFee === 0 ? 'FREE' : formatVND(netFee)}
+                        </span>
+                      </div>
+                      <div class="text-[11px] text-slate-600 mt-1">
+                        ${svSave > 0 ? `Shipping voucher applied (-${formatVND(svSave)})` : 'Eligible for shipping vouchers'}
+                      </div>
+                    </button>
+                  `;
+                }).join('')}
               </div>
             </div>
 
@@ -833,15 +977,22 @@
                   <span class="font-semibold text-slate-900 tabular-nums">${formatVND(p.basketValue)}</span>
                 </div>
                 <div class="flex justify-between text-slate-600">
-                  <span>Voucher (${p.appliedVoucher ? p.appliedVoucher.code : 'None'})</span>
-                  <span class="font-semibold text-emerald-700 tabular-nums">-${formatVND(p.voucherDiscount)}</span>
+                  <span>Order Vouchers (${p.appliedOrderVouchers.map(v => v.code).join(' + ') || 'None'})</span>
+                  <span class="font-semibold text-emerald-700 tabular-nums">-${formatVND(p.orderVoucherDiscount)}</span>
                 </div>
                 <div class="flex justify-between text-slate-600">
                   <span>Shipping (${state.deliverySpeed === 'express' ? 'Express' : 'Standard'})</span>
-                  <span class="font-semibold text-slate-900 tabular-nums">${p.shippingFee === 0 ? 'FREE (0 VND)' : formatVND(p.shippingFee)}</span>
+                  <span class="font-semibold text-slate-900 tabular-nums">${formatVND(p.rawShippingFee)}</span>
+                </div>
+                <div class="flex justify-between text-slate-600">
+                  <span>Shipping Voucher (${p.appliedShippingVoucher ? p.appliedShippingVoucher.code : 'None'})</span>
+                  <span class="font-semibold text-emerald-700 tabular-nums">-${formatVND(p.shippingDiscount)}</span>
                 </div>
                 <div class="pt-2.5 border-t border-slate-200 flex justify-between items-baseline">
-                  <span class="text-sm font-bold text-slate-900">Total to Pay</span>
+                  <div>
+                    <div class="text-sm font-bold text-slate-900">Total to Pay</div>
+                    ${p.totalSaved > 0 ? `<div class="text-[11px] font-semibold text-emerald-700 tabular-nums">Saved ${formatVND(p.totalSaved)}</div>` : ''}
+                  </div>
                   <span class="text-lg font-extrabold text-[#EE4D2D] tabular-nums">${formatVND(p.totalToPay)}</span>
                 </div>
               </div>
@@ -860,7 +1011,6 @@
     function renderConfirmationStep() {
       const order = state.lastOrder;
       if (!order) return renderProductStep();
-      const totalSaved = order.voucherDiscount + order.freeshipSaved;
 
       return `
         <div class="max-w-2xl mx-auto bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-5">
@@ -881,10 +1031,10 @@
             </div>
           </div>
 
-          ${!state.orderCancelled && totalSaved > 0 ? `
-            <div class="p-3.5 rounded-xl bg-[#FCD0C7]/35 border border-[#FCD0C7] flex items-center justify-between text-xs">
-              <span class="font-semibold text-[#C2410C]">Transparent Savings Applied</span>
-              <span class="font-extrabold text-[#C2410C] tabular-nums">Saved ${formatVND(totalSaved)} (Voucher + Freeship)</span>
+          ${!state.orderCancelled && order.totalSaved > 0 ? `
+            <div class="p-3.5 rounded-xl bg-[#FCD0C7]/35 border border-[#FCD0C7] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span class="font-semibold text-[#C2410C]">Multi-Voucher Stack Savings (${order.voucherSummary})</span>
+              <span class="font-extrabold text-[#C2410C] tabular-nums">Saved ${formatVND(order.totalSaved)}</span>
             </div>
           ` : ''}
 
@@ -898,8 +1048,9 @@
             `).join('')}
             <div class="pt-2 border-t border-slate-100 space-y-1">
               <div class="flex justify-between text-slate-600"><span>Basket Value</span><span class="tabular-nums">${formatVND(order.basketValue)}</span></div>
-              <div class="flex justify-between text-slate-600"><span>Voucher Discount</span><span class="text-emerald-700 tabular-nums">-${formatVND(order.voucherDiscount)}</span></div>
-              <div class="flex justify-between text-slate-600"><span>Shipping Fee</span><span class="tabular-nums">${order.shippingFee === 0 ? 'FREE (0 VND)' : formatVND(order.shippingFee)}</span></div>
+              <div class="flex justify-between text-slate-600"><span>Order Vouchers</span><span class="text-emerald-700 tabular-nums">-${formatVND(order.orderVoucherDiscount)}</span></div>
+              <div class="flex justify-between text-slate-600"><span>Shipping (${order.deliverySpeed === 'express' ? 'Express' : 'Standard'})</span><span class="tabular-nums">${formatVND(order.rawShippingFee)}</span></div>
+              <div class="flex justify-between text-slate-600"><span>Shipping Voucher</span><span class="text-emerald-700 tabular-nums">-${formatVND(order.shippingDiscount)}</span></div>
               <div class="flex justify-between text-sm font-extrabold text-slate-900 pt-1.5 border-t border-slate-200">
                 <span>Total Paid</span>
                 <span class="text-[#EE4D2D] tabular-nums">${formatVND(order.totalToPay)}</span>
@@ -1011,11 +1162,32 @@
         render();
         return;
       }
-      if (target.dataset.pickVoucher) {
+      if (target.dataset.toggleOrderVoucher) {
         if (target.disabled) return;
-        const vid = target.dataset.pickVoucher;
-        state.autoApplyVoucher = false;
-        state.manualVoucherId = vid === 'NONE' ? null : vid;
+        if (state.autoApplyVoucher) {
+          syncManualFromAuto();
+          state.autoApplyVoucher = false;
+        }
+        const vid = target.dataset.toggleOrderVoucher;
+        const vObj = ORDER_VOUCHERS.find(v => v.id === vid);
+        if (vObj) {
+          if (vObj.slot === 'platform') {
+            state.manualPlatformVoucherId = state.manualPlatformVoucherId === vid ? null : vid;
+          } else {
+            state.manualShopVoucherId = state.manualShopVoucherId === vid ? null : vid;
+          }
+        }
+        render();
+        return;
+      }
+      if (target.dataset.toggleShipVoucher) {
+        if (target.disabled) return;
+        if (state.autoApplyVoucher) {
+          syncManualFromAuto();
+          state.autoApplyVoucher = false;
+        }
+        const svid = target.dataset.toggleShipVoucher;
+        state.manualShippingVoucherId = state.manualShippingVoucherId === svid ? null : svid;
         render();
         return;
       }
@@ -1052,6 +1224,10 @@
       if (target.id === 'place-order-btn') {
         const p = calculatePricing();
         if (!p.hasSelected) return;
+        const appliedCodes = [
+          ...p.appliedOrderVouchers.map(v => v.code),
+          p.appliedShippingVoucher ? p.appliedShippingVoucher.code : null
+        ].filter(Boolean);
         state.lastOrder = {
           orderId: 'SP-' + Math.floor(100000 + Math.random() * 900000),
           items: p.selectedEntries.map(e => {
@@ -1059,10 +1235,14 @@
             return { name: it.name, qty: e.qty, price: it.price };
           }),
           basketValue: p.basketValue,
-          voucherDiscount: p.voucherDiscount,
-          shippingFee: p.shippingFee,
-          freeshipSaved: p.freeshipSaved,
+          orderVoucherDiscount: p.orderVoucherDiscount,
+          rawShippingFee: p.rawShippingFee,
+          shippingDiscount: p.shippingDiscount,
+          finalShippingFee: p.finalShippingFee,
+          totalSaved: p.totalSaved,
           totalToPay: p.totalToPay,
+          deliverySpeed: state.deliverySpeed,
+          voucherSummary: appliedCodes.length ? appliedCodes.join(' + ') : 'None',
           paymentMethod: state.paymentMethod,
           deliveryLabel: state.deliverySpeed === 'express' ? '1-2 business days (Express)' : '3 business days (Standard)'
         };
@@ -1092,7 +1272,9 @@
         state.productQty = 1;
         state.cart = [{ id: 'p1', qty: 1, selected: true }];
         state.autoApplyVoucher = true;
-        state.manualVoucherId = null;
+        state.manualPlatformVoucherId = null;
+        state.manualShopVoucherId = null;
+        state.manualShippingVoucherId = null;
         state.deliverySpeed = 'standard';
         state.paymentMethod = 'ShopeePay';
         state.lastOrder = null;
@@ -1110,7 +1292,13 @@
         }
       } else if (e.target.id === 'auto-voucher-toggle') {
         state.autoApplyVoucher = e.target.checked;
-        if (state.autoApplyVoucher) state.manualVoucherId = null;
+        if (state.autoApplyVoucher) {
+          state.manualPlatformVoucherId = null;
+          state.manualShopVoucherId = null;
+          state.manualShippingVoucherId = null;
+        } else {
+          syncManualFromAuto();
+        }
         render();
       }
     });
