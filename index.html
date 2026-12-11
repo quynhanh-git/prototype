@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Shopee Smart Checkout Prototype — Team TUNA (H4TF PMA 2026)</title>
+  <title>Shopee Zero-Hunt Smart Checkout (v2 Preview) — Team TUNA</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -33,14 +33,8 @@
     body { font-family: 'Inter', system-ui, sans-serif; background-color: #F5F5F5; color: #1E293B; }
     .tabular-nums { font-variant-numeric: tabular-nums; }
     .shopee-header-grad { background: linear-gradient(180deg, #EE4D2D 0%, #FF6533 100%); }
-    .voucher-ticket {
-      position: relative;
-      border-left: 4px solid #EE4D2D;
-    }
-    .voucher-ticket-ship {
-      position: relative;
-      border-left: 4px solid #00BFA5;
-    }
+    .voucher-ticket { border-left: 4px solid #EE4D2D; }
+    .voucher-ticket-ship { border-left: 4px solid #00BFA5; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -58,7 +52,7 @@
           <div class="leading-tight truncate">
             <div class="font-bold text-sm sm:text-base tracking-tight flex items-center gap-1.5">
               <span>Shopee</span>
-              <span class="px-1.5 py-0.5 rounded bg-white/20 text-[10px] font-semibold">Smart Checkout</span>
+              <span class="px-1.5 py-0.5 rounded bg-white/20 text-[10px] font-semibold">Zero-Hunt v2</span>
             </div>
             <div id="header-subtitle" class="text-[11px] text-white/90 hidden sm:block"></div>
           </div>
@@ -66,7 +60,6 @@
       </div>
 
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <!-- EN / VI Language Switch -->
         <div class="inline-flex items-center rounded-lg bg-black/20 p-0.5 text-[11px] font-bold" role="group" aria-label="Language switch">
           <button type="button" data-set-lang="en" id="lang-en-btn" class="px-2 py-1 rounded-md transition">EN</button>
           <button type="button" data-set-lang="vi" id="lang-vi-btn" class="px-2 py-1 rounded-md transition">VI</button>
@@ -134,37 +127,36 @@
   </div>
 
   <script>
-    // --- Constants ---
     const FREESHIP_THRESHOLD = 150000;
     const STANDARD_SHIPPING_FEE = 24000;
     const EXPRESS_SHIPPING_FEE = 32000;
 
-    // --- Bilingual Dictionary ---
     const I18N = {
       en: {
-        subtitle: 'Team TUNA • Real Needs, Real Orders',
+        subtitle: 'Team TUNA • Zero-Hunt Smart Checkout Preview',
         inspectorBtn: 'PM Logic Inspector',
         cartBtn: 'Cart',
-        inspectorTitle: 'Live State & Multi-Voucher Stack Inspector (Gen Z Cart-to-Order Focus)',
-        inspectorRates: 'Standard Ship: <strong class="text-white tabular-nums">24,000 VND</strong> • Express Ship: <strong class="text-white tabular-nums">32,000 VND</strong>',
+        inspectorTitle: 'Live State & Zero-Hunt Stack Inspector (v2 Preview)',
+        inspectorRates: 'Standard: <strong class="text-white tabular-nums">24,000 VND</strong> • Express: <strong class="text-white tabular-nums">32,000 VND</strong>',
         steps: { product: 'Product', cart: 'Cart', checkout: 'Checkout', confirmation: 'Order Placed' },
         selectProductStrip: 'Select a Real-Need Product to Test',
         mallVerified: 'Shopee Mall Verified',
         sold: 'sold',
-        transparentPrice: 'Transparent price • Stackable vouchers',
-        keySpecs: 'Key Specs & Delivery',
-        estDelivery: 'Estimated delivery',
-        shipNote: 'Shipping vouchers apply to both Standard & Express.',
+        estNetLabel: (net, save) => `Est. Net Price: ${net} (Auto-saves ${save} with stackable vouchers)`,
+        keySpecs: 'Specs & Exact Arrival Date',
+        estDelivery: 'Arrives',
+        shipNote: 'Zero code hunting: all eligible vouchers auto-apply at Cart.',
         verifiedReview: 'Verified Buyer Review',
-        qualityCheck: 'Quality check',
+        qualityCheck: '15-Day Free Return',
         addToCart: 'Add to Cart',
         yourCart: 'Your Cart',
-        emptyCartPreview: 'Your cart is empty. Add an item to test multi-voucher stacking & shipping vouchers.',
+        emptyCartPreview: 'Your cart is empty. Add an item to test Zero-Hunt auto-stacking.',
         freeshipUnlocked: 'Freeship Tier Unlocked!',
         awayFreeship: 'away from 150k Freeship',
-        viewCartBtn: 'View Cart & Stack Vouchers',
+        viewCartBtn: 'View Cart & Auto-Stack',
         backToProducts: 'Back to Products',
-        stackSubtitle: 'Stack Order + Shipping Vouchers',
+        zeroHuntBannerTitle: 'Zero-Hunt Auto-Stack Active',
+        zeroHuntBannerDesc: 'Eligible Platform, Shop & Shipping vouchers are auto-discovered—no manual code saving needed.',
         selectToUnlock: 'Select items to unlock Shipping Vouchers',
         freeShipApplied: (m) => `Free ${m} Shipping Applied!`,
         expressReduced: (net, saved) => `Express Shipping Reduced to ${net} (Saved ${saved})`,
@@ -178,22 +170,21 @@
         emptyCartMsg: 'Your cart is currently empty.',
         browseProducts: 'Browse Products',
         remove: 'Remove',
-        deliveryMethodTitle: 'Delivery Method (Shipping Vouchers Apply to Both)',
-        stdTitle: 'Standard (3 days)',
-        stdDesc: 'Free at 150k with FREESHIP150',
-        expTitle: 'Express / Instant (1-2 days)',
-        expDesc: 'Up to 24k–32k off with Shipping Vouchers',
-        multiVoucherTitle: 'Multi-Voucher Stack',
-        appliedBadge: (n) => `${n} Applied`,
+        deliveryMethodTitle: 'Compare Net Shipping (Vouchers Auto-Applied)',
+        stdTitle: 'Standard (Arrives 14 Dec)',
+        expTitle: 'Express (Arrives 12 Dec)',
+        multiVoucherTitle: 'Zero-Hunt Voucher Stack',
+        appliedBadge: (n) => `${n} Auto-Applied`,
         autoStackBest: 'Auto-Stack Best',
         noVouchersSelected: 'No vouchers selected. Pick eligible vouchers below.',
         selectItemVoucher: 'Select an item to apply vouchers.',
         hideVouchers: 'Hide Stackable Vouchers',
-        showVouchers: 'Select / Stack Multiple Vouchers',
+        showVouchers: 'Inspect / Override Vouchers',
         orderVouchersHdr: '1. Order Discount Vouchers (Platform + Shop Stack)',
         shipVouchersHdr: (m) => `2. Shipping Vouchers (${m})`,
         applied: 'Applied',
         stackable: 'Stackable',
+        unstackable: 'Unstackable',
         eligible: 'Eligible',
         needMore: (amt) => `Need +${amt}`,
         costBreakdown: 'Transparent Cost Breakdown',
@@ -202,27 +193,29 @@
         orderVouchersLabel: (n) => `Order Vouchers (${n} applied)`,
         shippingLabel: (m) => `Shipping (${m})`,
         shipVoucherLabel: (c) => `Shipping Voucher (${c})`,
+        paymentPerkLabel: 'ShopeePay Bonus',
         none: 'None',
         totalToPay: 'Total to Pay',
         totalSaved: (amt) => `Total saved: ${amt}`,
         proceedCheckout: 'Proceed to Checkout',
         backToCart: 'Back to Cart & Vouchers',
-        checkoutSyncNote: 'Shipping vouchers update automatically per method',
+        checkoutSyncNote: 'All vouchers & dates stay synced',
         deliveryAddress: 'Delivery Address',
         change: 'Change',
         saveAddress: 'Save Address',
-        deliveryOption: 'Delivery Option',
+        deliveryOption: 'Delivery Option (Exact Arrival)',
         shipVoucherApplied: (amt) => `Shipping voucher applied (-${amt})`,
         eligibleShipVoucher: 'Eligible for shipping vouchers',
         paymentMethod: 'Payment Method',
+        trustBar: 'Shopee Mall Authentic • 15-Day Free Return • 24h Free Cancellation',
         orderReview: 'Order Review',
         placeOrder: 'Place Order',
-        guardrailNote: 'Free 24-hour cancellation guardrail included.',
+        guardrailNote: 'Zero FOMO • Protected by 24h free cancellation.',
         orderCancelledTitle: 'Order Cancelled (24h Guardrail)',
         orderPlacedTitle: 'Order Placed Successfully',
         cancelledDesc: (r) => `Cancelled without penalty. Reason: ${r}`,
-        placedDesc: (d, pm) => `Estimated delivery: ${d} • Paid via ${pm}`,
-        stackSavingsBanner: (s) => `Multi-Voucher Stack Savings (${s})`,
+        placedDesc: (d, pm) => `Arrives ${d} • Paid via ${pm}`,
+        stackSavingsBanner: (s) => `Zero-Hunt Stack Savings (${s})`,
         savedLabel: (amt) => `Saved ${amt}`,
         orderSummary: 'Order Summary',
         totalPaid: 'Total Paid',
@@ -242,37 +235,38 @@
         free: 'FREE',
         standard: 'Standard',
         express: 'Express',
-        deliveryStdEst: '3 business days (Standard)',
-        deliveryExpEst: '1-2 business days (Express)',
+        deliveryStdEst: 'Mon, 14 Dec (Standard)',
+        deliveryExpEst: 'Sat, 12 Dec (Express)',
         inspMode: 'Delivery Mode',
         inspStacked: (n) => `Stacked Vouchers (${n})`,
         inspSaved: 'Order / Ship Saved',
         inspNetShip: 'Net Shipping'
       },
       vi: {
-        subtitle: 'Team TUNA • Nhu cầu thật, Đơn hàng thật',
+        subtitle: 'Team TUNA • Trải nghiệm Zero-Hunt v2',
         inspectorBtn: 'Kiểm tra Logic PM',
         cartBtn: 'Giỏ hàng',
-        inspectorTitle: 'Trình kiểm tra Trạng thái & Ghép nhiều Voucher (Trọng tâm Gen Z Cart-to-Order)',
+        inspectorTitle: 'Trình kiểm tra Trạng thái & Zero-Hunt Stack (Bản thử nghiệm v2)',
         inspectorRates: 'Giao Nhanh: <strong class="text-white tabular-nums">24,000 VND</strong> • Hỏa Tốc: <strong class="text-white tabular-nums">32,000 VND</strong>',
         steps: { product: 'Sản phẩm', cart: 'Giỏ hàng', checkout: 'Thanh toán', confirmation: 'Đã đặt hàng' },
         selectProductStrip: 'Chọn sản phẩm thiết yếu để trải nghiệm',
         mallVerified: 'Shopee Mall Chính hãng',
         sold: 'đã bán',
-        transparentPrice: 'Giá minh bạch • Ghép nhiều voucher',
-        keySpecs: 'Thông tin & Giao hàng',
-        estDelivery: 'Dự kiến giao',
-        shipNote: 'Voucher vận chuyển áp dụng cho cả Giao Nhanh và Hỏa Tốc.',
+        estNetLabel: (net, save) => `Giá thực trả dự kiến: ${net} (Tự động giảm ${save})`,
+        keySpecs: 'Thông tin & Ngày nhận dự kiến',
+        estDelivery: 'Dự kiến nhận',
+        shipNote: 'Không cần săn mã: hệ thống tự dò & ghép voucher tại Giỏ hàng.',
         verifiedReview: 'Đánh giá người mua xác thực',
-        qualityCheck: 'Kiểm chứng chất lượng',
+        qualityCheck: 'Đổi trả miễn phí 15 ngày',
         addToCart: 'Thêm vào Giỏ',
         yourCart: 'Giỏ hàng của bạn',
-        emptyCartPreview: 'Giỏ hàng đang trống. Thêm sản phẩm để thử ghép nhiều voucher & mã freeship.',
+        emptyCartPreview: 'Giỏ hàng đang trống. Thêm sản phẩm để thử cơ chế Zero-Hunt.',
         freeshipUnlocked: 'Đã đạt mốc Freeship 150k!',
         awayFreeship: 'nữa để đạt Freeship 150k',
-        viewCartBtn: 'Xem Giỏ hàng & Ghép Voucher',
+        viewCartBtn: 'Xem Giỏ & Tự ghép Voucher',
         backToProducts: 'Quay lại Sản phẩm',
-        stackSubtitle: 'Ghép Voucher Đơn hàng + Vận chuyển',
+        zeroHuntBannerTitle: 'Đang bật Tự động Ghép mã (Zero-Hunt)',
+        zeroHuntBannerDesc: 'Mọi voucher Sàn, Shop & Vận chuyển đủ điều kiện được tự động áp dụng—không cần lưu mã thủ công.',
         selectToUnlock: 'Chọn sản phẩm để mở khóa Voucher vận chuyển',
         freeShipApplied: (m) => `Đã miễn phí vận chuyển (${m})!`,
         expressReduced: (net, saved) => `Phí Hỏa Tốc giảm còn ${net} (Tiết kiệm ${saved})`,
@@ -286,22 +280,21 @@
         emptyCartMsg: 'Giỏ hàng của bạn đang trống.',
         browseProducts: 'Xem sản phẩm',
         remove: 'Xóa',
-        deliveryMethodTitle: 'Phương thức vận chuyển (Áp dụng Voucher Ship cho cả hai)',
-        stdTitle: 'Giao Nhanh (3 ngày)',
-        stdDesc: 'Miễn phí từ 150k với FREESHIP150',
-        expTitle: 'Hỏa Tốc / Express (1-2 ngày)',
-        expDesc: 'Giảm 24k–32k phí ship khi áp Voucher vận chuyển',
-        multiVoucherTitle: 'Ghép Nhiều Voucher',
-        appliedBadge: (n) => `Đã áp ${n} mã`,
+        deliveryMethodTitle: 'So sánh Phí Ship ròng (Đã tự áp Voucher)',
+        stdTitle: 'Giao Nhanh (Nhận 14/12)',
+        expTitle: 'Hỏa Tốc (Nhận 12/12)',
+        multiVoucherTitle: 'Tổ hợp Voucher Zero-Hunt',
+        appliedBadge: (n) => `Đã tự áp ${n} mã`,
         autoStackBest: 'Tự ghép tối ưu',
         noVouchersSelected: 'Chưa chọn voucher. Chọn các mã đủ điều kiện bên dưới.',
         selectItemVoucher: 'Chọn sản phẩm để áp dụng voucher.',
         hideVouchers: 'Thu gọn danh sách Voucher',
-        showVouchers: 'Chọn / Ghép nhiều Voucher',
+        showVouchers: 'Xem / Đổi tổ hợp Voucher',
         orderVouchersHdr: '1. Voucher Giảm Giá Đơn (Sàn + Shop cộng gộp)',
         shipVouchersHdr: (m) => `2. Voucher Vận Chuyển (${m})`,
         applied: 'Đang áp dụng',
         stackable: 'Ghép được',
+        unstackable: 'Không ghép được',
         eligible: 'Đủ điều kiện',
         needMore: (amt) => `Thiếu +${amt}`,
         costBreakdown: 'Chi tiết thanh toán minh bạch',
@@ -310,27 +303,29 @@
         orderVouchersLabel: (n) => `Voucher đơn hàng (${n} mã)`,
         shippingLabel: (m) => `Phí vận chuyển (${m})`,
         shipVoucherLabel: (c) => `Voucher vận chuyển (${c})`,
+        paymentPerkLabel: 'Ưu đãi ví ShopeePay',
         none: 'Không',
         totalToPay: 'Tổng thanh toán',
         totalSaved: (amt) => `Tổng tiết kiệm: ${amt}`,
         proceedCheckout: 'Tiến hành Đặt hàng',
         backToCart: 'Quay lại Giỏ & Voucher',
-        checkoutSyncNote: 'Voucher ship tự động cập nhật theo phương thức giao',
+        checkoutSyncNote: 'Voucher & ngày nhận luôn đồng bộ',
         deliveryAddress: 'Địa chỉ nhận hàng',
         change: 'Thay đổi',
         saveAddress: 'Lưu địa chỉ',
-        deliveryOption: 'Phương thức vận chuyển',
+        deliveryOption: 'Phương thức vận chuyển (Ngày nhận cụ thể)',
         shipVoucherApplied: (amt) => `Đã áp voucher ship (-${amt})`,
         eligibleShipVoucher: 'Có thể áp dụng voucher vận chuyển',
         paymentMethod: 'Phương thức thanh toán',
+        trustBar: 'Shopee Mall Chính hãng • Trả hàng miễn phí 15 ngày • Hủy miễn phí 24h',
         orderReview: 'Xem lại đơn hàng',
         placeOrder: 'Đặt hàng',
-        guardrailNote: 'Bao gồm chính sách hủy đơn miễn phí trong 24h.',
+        guardrailNote: 'Không FOMO • Bảo vệ hủy đơn miễn phí 24h.',
         orderCancelledTitle: 'Đã hủy đơn hàng (Bảo vệ 24h)',
         orderPlacedTitle: 'Đặt hàng thành công',
         cancelledDesc: (r) => `Đã hủy miễn phí. Lý do: ${r}`,
-        placedDesc: (d, pm) => `Dự kiến giao: ${d} • Thanh toán qua ${pm}`,
-        stackSavingsBanner: (s) => `Tiết kiệm từ ghép Voucher (${s})`,
+        placedDesc: (d, pm) => `Nhận hàng ${d} • Thanh toán qua ${pm}`,
+        stackSavingsBanner: (s) => `Tiết kiệm từ Zero-Hunt Stack (${s})`,
         savedLabel: (amt) => `Tiết kiệm ${amt}`,
         orderSummary: 'Tóm tắt đơn hàng',
         totalPaid: 'Tổng đã thanh toán',
@@ -350,8 +345,8 @@
         free: 'MIỄN PHÍ',
         standard: 'Giao Nhanh',
         express: 'Hỏa Tốc',
-        deliveryStdEst: '3 ngày làm việc (Giao Nhanh)',
-        deliveryExpEst: '1-2 ngày làm việc (Hỏa Tốc)',
+        deliveryStdEst: 'Thứ Hai, 14/12 (Giao Nhanh)',
+        deliveryExpEst: 'Thứ Bảy, 12/12 (Hỏa Tốc)',
         inspMode: 'Vận chuyển',
         inspStacked: (n) => `Voucher đang ghép (${n})`,
         inspSaved: 'Giảm Đơn / Ship',
@@ -359,7 +354,6 @@
       }
     };
 
-    // --- Grounded Product Catalog (VND) ---
     const PRODUCTS = [
       {
         id: 'p1',
@@ -369,7 +363,7 @@
         price: 119000,
         rating: '4.9',
         sold: '1,240',
-        deliveryDays: { en: '2-3 days', vi: '2-3 ngày' },
+        arrivalDate: { en: 'Sun, 13 Dec – Mon, 14 Dec', vi: 'CN 13/12 – T2 14/12' },
         specs: {
           en: 'pH 5.5 balanced • Fragrance-free • Suitable for daily sensitive skin',
           vi: 'Cân bằng pH 5.5 • Không hương liệu • Phù hợp da nhạy cảm hằng ngày'
@@ -388,7 +382,7 @@
         price: 89000,
         rating: '4.8',
         sold: '2,180',
-        deliveryDays: { en: '2-3 days', vi: '2-3 ngày' },
+        arrivalDate: { en: 'Sun, 13 Dec – Mon, 14 Dec', vi: 'CN 13/12 – T2 14/12' },
         specs: {
           en: '80% combed cotton • Breathable rib cuff • Free size (EU 36-42)',
           vi: '80% cotton chải kỹ • Cổ bo thoáng khí • Freesize (EU 36-42)'
@@ -407,7 +401,7 @@
         price: 68000,
         rating: '4.9',
         sold: '980',
-        deliveryDays: { en: '1-2 days', vi: '1-2 ngày' },
+        arrivalDate: { en: 'Sat, 12 Dec – Sun, 13 Dec', vi: 'T7 12/12 – CN 13/12' },
         specs: {
           en: 'No added sugar • Plant-based pantry staple • 6-month shelf life',
           vi: 'Không đường tinh luyện • Thực phẩm thiết yếu • Hạn dùng 6 tháng'
@@ -426,7 +420,7 @@
         price: 165000,
         rating: '4.8',
         sold: '640',
-        deliveryDays: { en: '3 days', vi: '3 ngày' },
+        arrivalDate: { en: 'Mon, 14 Dec', vi: 'Thứ Hai, 14/12' },
         specs: {
           en: 'Ceramic-lined interior • Keeps cold 12h / hot 6h • Leak-proof lid',
           vi: 'Lõi phủ gốm không ám mùi • Giữ lạnh 12h / nóng 6h • Nắp chống tràn'
@@ -439,7 +433,6 @@
       }
     ];
 
-    // Related Real-Need Add-Ons mapped to categories & priced to bridge Freeship gaps cleanly
     const REPLENISHERS = [
       {
         id: 'r1',
@@ -495,16 +488,15 @@
     ];
 
     const PAYMENT_METHODS = [
-      { id: 'ShopeePay', name: { en: 'ShopeePay', vi: 'Ví ShopeePay' }, desc: { en: 'Instant wallet payment, zero fee', vi: 'Thanh toán ví tức thì, không phí' } },
-      { id: 'Cash on delivery', name: { en: 'Cash on delivery (COD)', vi: 'Thanh toán khi nhận hàng (COD)' }, desc: { en: 'Pay in cash when your parcel arrives', vi: 'Trả tiền mặt khi nhận bưu kiện' } },
-      { id: 'Bank transfer', name: { en: 'Bank transfer', vi: 'Chuyển khoản ngân hàng' }, desc: { en: 'VietQR / instant domestic transfer', vi: 'VietQR / chuyển khoản nhanh 24/7' } },
-      { id: 'Card', name: { en: 'Credit / Debit Card', vi: 'Thẻ Tín dụng / Ghi nợ' }, desc: { en: 'Visa, Mastercard, JCB', vi: 'Visa, Mastercard, JCB' } },
-      { id: 'SPayLater', name: { en: 'SPayLater', vi: 'SPayLater' }, desc: { en: 'Pay next month (0% 1-month option)', vi: 'Mua trước trả sau (0% kỳ hạn 1 tháng)' } }
+      { id: 'ShopeePay', name: { en: 'ShopeePay', vi: 'Ví ShopeePay' }, desc: { en: 'Instant wallet + auto 5,000 VND bonus (min 100k)', vi: 'Ví tức thì + tự giảm thêm 5,000 VND (từ 100k)' }, bonus: 5000, minSpend: 100000 },
+      { id: 'Cash on delivery', name: { en: 'Cash on delivery (COD)', vi: 'Thanh toán khi nhận hàng (COD)' }, desc: { en: 'Pay in cash when your parcel arrives', vi: 'Trả tiền mặt khi nhận bưu kiện' }, bonus: 0, minSpend: 0 },
+      { id: 'Bank transfer', name: { en: 'Bank transfer', vi: 'Chuyển khoản ngân hàng' }, desc: { en: 'VietQR / instant domestic transfer', vi: 'VietQR / chuyển khoản nhanh 24/7' }, bonus: 0, minSpend: 0 },
+      { id: 'Card', name: { en: 'Credit / Debit Card', vi: 'Thẻ Tín dụng / Ghi nợ' }, desc: { en: 'Visa, Mastercard, JCB', vi: 'Visa, Mastercard, JCB' }, bonus: 0, minSpend: 0 },
+      { id: 'SPayLater', name: { en: 'SPayLater', vi: 'SPayLater' }, desc: { en: 'Pay next month (0% 1-month option)', vi: 'Mua trước trả sau (0% kỳ hạn 1 tháng)' }, bonus: 0, minSpend: 0 }
     ];
 
-    // --- State ---
     const state = {
-      lang: 'en', // 'en' | 'vi'
+      lang: 'en',
       step: 'product',
       activeProductId: 'p1',
       productQty: 1,
@@ -528,30 +520,29 @@
       cancelReason: ''
     };
 
-    // --- Helpers ---
     function t() { return I18N[state.lang]; }
     function txt(obj) { return typeof obj === 'string' ? obj : (obj[state.lang] || obj.en); }
     function formatVND(amount) { return Math.round(amount).toLocaleString('en-US') + ' VND'; }
     function getItemById(id) { return ALL_ITEMS.find(item => item.id === id); }
     function getCartTotalQty() { return state.cart.reduce((sum, entry) => sum + entry.qty, 0); }
 
+    function estimateSingleItemAutoSavings(price) {
+      const plat = ORDER_VOUCHERS.filter(v => v.slot === 'platform' && price >= v.minSpend)
+        .reduce((b, c) => (!b || c.discount > b.discount) ? c : b, null);
+      const shop = ORDER_VOUCHERS.filter(v => v.slot === 'shop' && price >= v.minSpend)[0] || null;
+      const save = (plat ? plat.discount : 0) + (shop ? shop.discount : 0);
+      return { save, netPrice: Math.max(0, price - save) };
+    }
+
     function getSmartFreeshipRecommendations(selectedEntries, missingAmount) {
       if (!selectedEntries.length || missingAmount <= 0) return [];
       const cartCats = [...new Set(selectedEntries.map(e => getItemById(e.id)?.catKey).filter(Boolean))];
       const cartIds = new Set(selectedEntries.map(e => e.id));
-
-      // Candidates: all replenishers + non-cart products that match cart categories
       const pool = [...REPLENISHERS, ...PRODUCTS.filter(p => !cartIds.has(p.id))];
-      const relatedPool = pool.filter(item => {
-        if (item.relatedTo) return item.relatedTo.some(c => cartCats.includes(c));
-        return cartCats.includes(item.catKey);
-      });
+      const relatedPool = pool.filter(item => item.relatedTo ? item.relatedTo.some(c => cartCats.includes(c)) : cartCats.includes(item.catKey));
       const basePool = relatedPool.length > 0 ? relatedPool : REPLENISHERS;
-
-      // Prefer items whose price >= missingAmount, sorted by smallest price >= missingAmount
       const sufficient = basePool.filter(i => i.price >= missingAmount).sort((a, b) => a.price - b.price);
       if (sufficient.length >= 2) return sufficient.slice(0, 2);
-
       const remaining = basePool.filter(i => i.price < missingAmount).sort((a, b) => b.price - a.price);
       return [...sufficient, ...remaining].slice(0, 2);
     }
@@ -580,9 +571,7 @@
       );
       const bestShippingVoucher = eligibleShippingVouchers.length > 0
         ? eligibleShippingVouchers.reduce((best, curr) => {
-            const bestSave = Math.min(rawShippingFee, best.maxDiscount);
-            const currSave = Math.min(rawShippingFee, curr.maxDiscount);
-            return currSave > bestSave ? curr : best;
+            return Math.min(rawShippingFee, curr.maxDiscount) > Math.min(rawShippingFee, best.maxDiscount) ? curr : best;
           }, eligibleShippingVouchers[0])
         : null;
 
@@ -606,15 +595,19 @@
       const orderVoucherDiscount = Math.min(basketValue, appliedOrderVouchers.reduce((sum, v) => sum + v.discount, 0));
       const shippingDiscount = appliedShippingVoucher ? Math.min(rawShippingFee, appliedShippingVoucher.maxDiscount) : 0;
       const finalShippingFee = Math.max(0, rawShippingFee - shippingDiscount);
-      const totalSaved = orderVoucherDiscount + shippingDiscount;
-      const totalVouchersCount = appliedOrderVouchers.length + (appliedShippingVoucher ? 1 : 0);
-      const totalToPay = hasSelected ? Math.max(0, basketValue - orderVoucherDiscount + finalShippingFee) : 0;
+
+      const pmObj = PAYMENT_METHODS.find(pm => pm.id === state.paymentMethod);
+      const paymentBonus = (hasSelected && pmObj && pmObj.bonus > 0 && basketValue >= pmObj.minSpend) ? pmObj.bonus : 0;
+
+      const totalSaved = orderVoucherDiscount + shippingDiscount + paymentBonus;
+      const totalVouchersCount = appliedOrderVouchers.length + (appliedShippingVoucher ? 1 : 0) + (paymentBonus > 0 ? 1 : 0);
+      const totalToPay = hasSelected ? Math.max(0, basketValue - orderVoucherDiscount - paymentBonus + finalShippingFee) : 0;
 
       return {
         selectedEntries, hasSelected, basketValue, missingForFreeship, freeshipMet,
         rawShippingFee, shippingDiscount, finalShippingFee,
         appliedOrderVouchers, appliedShippingVoucher, orderVoucherDiscount,
-        totalSaved, totalVouchersCount, totalToPay
+        paymentBonus, totalSaved, totalVouchersCount, totalToPay
       };
     }
 
@@ -646,7 +639,6 @@
       state.manualShippingVoucherId = p.appliedShippingVoucher ? p.appliedShippingVoucher.id : null;
     }
 
-    // --- Render Functions ---
     function renderHeaderAndStepper() {
       const L = t();
       document.getElementById('header-subtitle').textContent = L.subtitle;
@@ -654,13 +646,11 @@
       document.getElementById('header-cart-label').textContent = L.cartBtn;
       document.getElementById('header-cart-badge').textContent = getCartTotalQty();
 
-      // Language Switch styles
       const enBtn = document.getElementById('lang-en-btn');
       const viBtn = document.getElementById('lang-vi-btn');
       enBtn.className = `px-2 py-1 rounded-md transition ${state.lang === 'en' ? 'bg-white text-[#EE4D2D]' : 'text-white/85 hover:text-white'}`;
       viBtn.className = `px-2 py-1 rounded-md transition ${state.lang === 'vi' ? 'bg-white text-[#EE4D2D]' : 'text-white/85 hover:text-white'}`;
 
-      // Modal translations
       document.getElementById('modal-cancel-title').textContent = L.modalTitle;
       document.getElementById('modal-cancel-desc').textContent = L.modalDesc;
       document.getElementById('modal-cancel-reason-label').textContent = L.modalReasonLabel;
@@ -674,7 +664,8 @@
         const p = calculatePricing();
         const voucherCodes = [
           ...p.appliedOrderVouchers.map(v => v.code),
-          p.appliedShippingVoucher ? p.appliedShippingVoucher.code : null
+          p.appliedShippingVoucher ? p.appliedShippingVoucher.code : null,
+          p.paymentBonus > 0 ? 'PAY5K' : null
         ].filter(Boolean);
         document.getElementById('inspector-title').innerHTML = `<i data-lucide="cpu" class="w-3.5 h-3.5"></i> ${L.inspectorTitle}`;
         document.getElementById('inspector-rates').innerHTML = L.inspectorRates;
@@ -693,7 +684,7 @@
           </div>
           <div class="bg-white/10 rounded-lg p-2">
             <div class="text-white/70 text-[11px]">${L.inspSaved}</div>
-            <div class="font-bold tabular-nums text-emerald-300">-${formatVND(p.orderVoucherDiscount)} / -${formatVND(p.shippingDiscount)}</div>
+            <div class="font-bold tabular-nums text-emerald-300">-${formatVND(p.orderVoucherDiscount + p.paymentBonus)} / -${formatVND(p.shippingDiscount)}</div>
           </div>
           <div class="bg-white/10 rounded-lg p-2">
             <div class="text-white/70 text-[11px]">${L.inspNetShip}</div>
@@ -736,11 +727,11 @@
       const L = t();
       const active = getItemById(state.activeProductId) || PRODUCTS[0];
       const p = calculatePricing();
+      const est = estimateSingleItemAutoSavings(active.price * state.productQty);
 
       return `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div class="lg:col-span-8 space-y-4">
-            <!-- Catalog Selector Strip -->
             <div class="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-xs">
               <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2.5 px-1">${L.selectProductStrip}</div>
               <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -760,7 +751,6 @@
               </div>
             </div>
 
-            <!-- Active Product Detail Card -->
             <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
               <div class="grid grid-cols-1 sm:grid-cols-12 gap-5">
                 <div class="sm:col-span-5">
@@ -779,17 +769,24 @@
                       <span>${active.sold} ${L.sold}</span>
                     </div>
                     <h1 class="text-lg sm:text-xl font-bold text-slate-900 mt-1.5">${txt(active.name)}</h1>
-                    <div class="mt-2 p-3 rounded-xl bg-[#FAFAFA] border border-slate-100 flex flex-wrap items-baseline gap-2">
-                      <span class="text-2xl font-extrabold text-[#EE4D2D] tabular-nums">${formatVND(active.price)}</span>
-                      <span class="text-xs text-slate-500">${L.transparentPrice}</span>
+
+                    <!-- Early Net Price Transparency (Addresses 45.3% price-comparison drop-off) -->
+                    <div class="mt-2 p-3 rounded-xl bg-[#FFF5F2] border border-[#FCD0C7] space-y-1">
+                      <div class="flex items-baseline gap-2">
+                        <span class="text-2xl font-extrabold text-[#EE4D2D] tabular-nums">${formatVND(active.price)}</span>
+                        <span class="text-xs font-semibold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Zero-Hunt Auto-Stack</span>
+                      </div>
+                      <div class="text-xs font-semibold text-[#0D2146] tabular-nums">
+                        ${L.estNetLabel(formatVND(est.netPrice), formatVND(est.save))}
+                      </div>
                     </div>
 
                     <div class="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-700 space-y-1.5">
                       <div class="font-semibold text-slate-900 flex items-center gap-1.5">
-                        <i data-lucide="info" class="w-3.5 h-3.5 text-[#0D2146]"></i> ${L.keySpecs}
+                        <i data-lucide="calendar-check" class="w-3.5 h-3.5 text-[#0D2146]"></i> ${L.keySpecs}
                       </div>
                       <p>${txt(active.specs)}</p>
-                      <p class="text-slate-600">${L.estDelivery}: <strong class="text-slate-900">${txt(active.deliveryDays)}</strong> • ${L.shipNote}</p>
+                      <p class="text-slate-600">${L.estDelivery}: <strong class="text-slate-900">${txt(active.arrivalDate)}</strong> • ${L.shipNote}</p>
                     </div>
 
                     <div class="mt-3 p-3 rounded-xl bg-amber-50/70 border border-amber-200/70 text-xs">
@@ -797,7 +794,7 @@
                         <span class="font-semibold text-slate-900 flex items-center gap-1">
                           <i data-lucide="star" class="w-3.5 h-3.5 fill-[#E0A800] text-[#E0A800]"></i> ${active.rating}/5.0 ${L.verifiedReview}
                         </span>
-                        <span class="text-[11px] text-slate-500">${L.qualityCheck}</span>
+                        <span class="text-[11px] font-semibold text-emerald-700">${L.qualityCheck}</span>
                       </div>
                       <p class="text-slate-700 mt-1 italic">"${txt(active.reviewQuote)}"</p>
                     </div>
@@ -819,7 +816,6 @@
             </div>
           </div>
 
-          <!-- Right: Live Cart Preview Card -->
           <div class="lg:col-span-4">
             <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs sticky top-20 space-y-3">
               <div class="flex items-center justify-between">
@@ -884,16 +880,25 @@
 
       return `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <!-- Left: Cart Items, Smart Related Freeship Add-Ons & Delivery Method -->
           <div class="lg:col-span-7 space-y-4">
             <div class="flex items-center justify-between">
               <button type="button" data-nav-step="product" class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D2146] hover:text-[#EE4D2D]">
                 <i data-lucide="arrow-left" class="w-4 h-4"></i> ${L.backToProducts}
               </button>
-              <span class="text-xs text-slate-500">${L.stackSubtitle}</span>
             </div>
 
-            <!-- Smart Freeship Progress Banner -->
+            <!-- Zero-Hunt Differentiation Banner -->
+            <div class="rounded-2xl bg-[#0D2146] text-white p-3.5 flex items-start gap-3 shadow-xs">
+              <div class="w-8 h-8 rounded-lg bg-[#E0A800] text-[#0D2146] flex items-center justify-center shrink-0">
+                <i data-lucide="wand-2" class="w-4 h-4"></i>
+              </div>
+              <div class="text-xs">
+                <div class="font-bold text-[#FCD0C7]">${L.zeroHuntBannerTitle}</div>
+                <p class="text-white/85 mt-0.5">${L.zeroHuntBannerDesc}</p>
+              </div>
+            </div>
+
+            <!-- Smart Freeship Progress & Related Bridge -->
             <div class="bg-white rounded-2xl border ${p.finalShippingFee === 0 && p.hasSelected ? 'border-emerald-300' : 'border-[#FCD0C7]'} p-4 shadow-xs">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2.5">
@@ -923,7 +928,6 @@
                 <div class="h-full transition-all duration-300 ${p.freeshipMet ? 'bg-[#00BFA5]' : 'bg-[#EE4D2D]'}" style="width: ${progressPct}%"></div>
               </div>
 
-              <!-- Smart Related-Product Recommendations (>= missingForFreeship) -->
               ${smartRecs.length > 0 ? `
                 <div class="mt-3 pt-3 border-t border-slate-100">
                   <div class="text-xs font-semibold text-slate-700 mb-2 flex items-center gap-1.5">
@@ -993,31 +997,39 @@
               }).join('')}
             </div>
 
-            <!-- Delivery Method Selector -->
+            <!-- Side-by-Side Net Shipping Comparison -->
             <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-2.5">
               <h2 class="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
                 <i data-lucide="zap" class="w-4 h-4 text-[#EE4D2D]"></i> ${L.deliveryMethodTitle}
               </h2>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button type="button" data-delivery-speed="standard" class="text-left p-3 rounded-xl border transition ${state.deliverySpeed === 'standard' ? 'border-[#EE4D2D] bg-[#FFF5F2] ring-1 ring-[#EE4D2D]' : 'border-slate-200 hover:border-slate-300'}">
-                  <div class="flex justify-between items-center text-xs font-bold text-slate-900">
-                    <span>${L.stdTitle}</span>
-                    <span class="tabular-nums">${formatVND(STANDARD_SHIPPING_FEE)}</span>
-                  </div>
-                  <div class="text-[11px] text-slate-600 mt-0.5">${L.stdDesc}</div>
-                </button>
-                <button type="button" data-delivery-speed="express" class="text-left p-3 rounded-xl border transition ${state.deliverySpeed === 'express' ? 'border-[#EE4D2D] bg-[#FFF5F2] ring-1 ring-[#EE4D2D]' : 'border-slate-200 hover:border-slate-300'}">
-                  <div class="flex justify-between items-center text-xs font-bold text-slate-900">
-                    <span>${L.expTitle}</span>
-                    <span class="tabular-nums">${formatVND(EXPRESS_SHIPPING_FEE)}</span>
-                  </div>
-                  <div class="text-[11px] text-slate-600 mt-0.5">${L.expDesc}</div>
-                </button>
+                ${['standard', 'express'].map(speed => {
+                  const baseFee = speed === 'express' ? EXPRESS_SHIPPING_FEE : STANDARD_SHIPPING_FEE;
+                  const bestSv = SHIPPING_VOUCHERS
+                    .filter(sv => p.hasSelected && p.basketValue >= sv.minSpend && sv.methods.includes(speed))
+                    .reduce((best, curr) => (!best || Math.min(baseFee, curr.maxDiscount) > Math.min(baseFee, best.maxDiscount)) ? curr : best, null);
+                  const activeSv = state.autoApplyVoucher ? bestSv : p.appliedShippingVoucher;
+                  const svSave = activeSv && activeSv.methods.includes(speed) ? Math.min(baseFee, activeSv.maxDiscount) : 0;
+                  const netFee = Math.max(0, baseFee - svSave);
+                  const isSel = state.deliverySpeed === speed;
+                  return `
+                    <button type="button" data-delivery-speed="${speed}" class="text-left p-3 rounded-xl border transition ${isSel ? 'border-[#EE4D2D] bg-[#FFF5F2] ring-1 ring-[#EE4D2D]' : 'border-slate-200 hover:border-slate-300'}">
+                      <div class="flex justify-between items-center text-xs font-bold text-slate-900">
+                        <span>${speed === 'express' ? L.expTitle : L.stdTitle}</span>
+                        <span class="tabular-nums ${netFee === 0 ? 'text-emerald-700' : 'text-slate-900'}">
+                          ${svSave > 0 ? `<span class="line-through text-slate-400 font-normal mr-1">${formatVND(baseFee)}</span>` : ''}
+                          ${netFee === 0 ? L.free : formatVND(netFee)}
+                        </span>
+                      </div>
+                      <div class="text-[11px] text-slate-600 mt-0.5">${svSave > 0 ? L.shipVoucherApplied(formatVND(svSave)) : L.eligibleShipVoucher}</div>
+                    </button>
+                  `;
+                }).join('')}
               </div>
             </div>
           </div>
 
-          <!-- Right: Multi-Voucher Stack & Cost Breakdown -->
+          <!-- Right: Zero-Hunt Voucher Stack & Breakdown -->
           <div class="lg:col-span-5 space-y-4">
             <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-3">
               <div class="flex items-center justify-between gap-2">
@@ -1046,6 +1058,12 @@
                       <span class="font-bold text-emerald-700 tabular-nums">-${formatVND(p.shippingDiscount)}</span>
                     </div>
                   ` : ''}
+                  ${p.paymentBonus > 0 ? `
+                    <div class="flex items-center justify-between">
+                      <span class="font-semibold text-[#0D2146]">PAY5K <span class="text-[11px] font-normal text-slate-500">(ShopeePay)</span></span>
+                      <span class="font-bold text-emerald-700 tabular-nums">-${formatVND(p.paymentBonus)}</span>
+                    </div>
+                  ` : ''}
                 ` : `
                   <div class="text-slate-600">${p.hasSelected ? L.noVouchersSelected : L.selectItemVoucher}</div>
                 `}
@@ -1064,15 +1082,18 @@
                       ${ORDER_VOUCHERS.map(v => {
                         const isEligible = p.hasSelected && p.basketValue >= v.minSpend;
                         const isSelected = p.appliedOrderVouchers.some(av => av.id === v.id);
+                        const sameSlotApplied = p.appliedOrderVouchers.some(av => av.slot === v.slot && av.id !== v.id);
+                        const isUnstackable = isEligible && !isSelected && sameSlotApplied;
+                        const isDisabled = !isEligible || isUnstackable;
                         const missing = Math.max(0, v.minSpend - p.basketValue);
                         return `
-                          <button type="button" data-toggle-order-voucher="${v.id}" ${!isEligible ? 'disabled' : ''} class="voucher-ticket w-full text-left p-2.5 rounded-r-xl border text-xs transition ${isSelected ? 'border-[#EE4D2D] bg-[#FFF5F2]' : isEligible ? 'border-slate-200 hover:border-slate-300 bg-white' : 'border-slate-100 bg-slate-50 opacity-60 cursor-not-allowed'}">
+                          <button type="button" data-toggle-order-voucher="${v.id}" ${isDisabled ? 'disabled' : ''} class="voucher-ticket w-full text-left p-2.5 rounded-r-xl border text-xs transition ${isSelected ? 'border-[#EE4D2D] bg-[#FFF5F2]' : isUnstackable ? 'border-slate-200 bg-slate-100 opacity-50 grayscale cursor-not-allowed' : isEligible ? 'border-slate-200 hover:border-slate-300 bg-white' : 'border-slate-100 bg-slate-50 opacity-60 cursor-not-allowed'}">
                             <div class="flex items-center justify-between font-bold">
-                              <span class="text-slate-900 flex items-center gap-1.5">
+                              <span class="${isUnstackable ? 'text-slate-500' : 'text-slate-900'} flex items-center gap-1.5">
                                 <span class="w-4 h-4 rounded border flex items-center justify-center text-[10px] ${isSelected ? 'bg-[#EE4D2D] border-[#EE4D2D] text-white' : 'border-slate-300 bg-white'}">${isSelected ? '✓' : ''}</span>
                                 ${v.code} (-${formatVND(v.discount)})
                               </span>
-                              <span class="${isSelected ? 'text-[#EE4D2D]' : isEligible ? 'text-emerald-700' : 'text-slate-500'}">${isSelected ? L.applied : isEligible ? L.stackable : L.needMore(formatVND(missing))}</span>
+                              <span class="${isSelected ? 'text-[#EE4D2D]' : isUnstackable ? 'text-slate-500' : isEligible ? 'text-emerald-700' : 'text-slate-500'}">${isSelected ? L.applied : isUnstackable ? L.unstackable : isEligible ? L.stackable : L.needMore(formatVND(missing))}</span>
                             </div>
                             <div class="text-[11px] text-slate-600 mt-0.5 pl-5">${txt(v.label)}</div>
                           </button>
@@ -1087,16 +1108,19 @@
                       ${SHIPPING_VOUCHERS.map(sv => {
                         const isEligible = p.hasSelected && p.basketValue >= sv.minSpend && sv.methods.includes(state.deliverySpeed);
                         const isSelected = p.appliedShippingVoucher && p.appliedShippingVoucher.id === sv.id;
+                        const otherShipApplied = Boolean(p.appliedShippingVoucher && p.appliedShippingVoucher.id !== sv.id);
+                        const isUnstackable = isEligible && !isSelected && otherShipApplied;
+                        const isDisabled = !isEligible || isUnstackable;
                         const missing = Math.max(0, sv.minSpend - p.basketValue);
                         const previewSave = Math.min(p.rawShippingFee, sv.maxDiscount);
                         return `
-                          <button type="button" data-toggle-ship-voucher="${sv.id}" ${!isEligible ? 'disabled' : ''} class="voucher-ticket-ship w-full text-left p-2.5 rounded-r-xl border text-xs transition ${isSelected ? 'border-[#00BFA5] bg-emerald-50/50' : isEligible ? 'border-slate-200 hover:border-slate-300 bg-white' : 'border-slate-100 bg-slate-50 opacity-60 cursor-not-allowed'}">
+                          <button type="button" data-toggle-ship-voucher="${sv.id}" ${isDisabled ? 'disabled' : ''} class="voucher-ticket-ship w-full text-left p-2.5 rounded-r-xl border text-xs transition ${isSelected ? 'border-[#00BFA5] bg-emerald-50/50' : isUnstackable ? 'border-slate-200 bg-slate-100 opacity-50 grayscale cursor-not-allowed' : isEligible ? 'border-slate-200 hover:border-slate-300 bg-white' : 'border-slate-100 bg-slate-50 opacity-60 cursor-not-allowed'}">
                             <div class="flex items-center justify-between font-bold">
-                              <span class="text-slate-900 flex items-center gap-1.5">
+                              <span class="${isUnstackable ? 'text-slate-500' : 'text-slate-900'} flex items-center gap-1.5">
                                 <span class="w-4 h-4 rounded border flex items-center justify-center text-[10px] ${isSelected ? 'bg-[#00BFA5] border-[#00BFA5] text-white' : 'border-slate-300 bg-white'}">${isSelected ? '✓' : ''}</span>
                                 ${sv.code} (-${formatVND(previewSave || sv.maxDiscount)})
                               </span>
-                              <span class="${isSelected ? 'text-emerald-700' : isEligible ? 'text-emerald-700' : 'text-slate-500'}">${isSelected ? L.applied : isEligible ? L.eligible : L.needMore(formatVND(missing))}</span>
+                              <span class="${isSelected ? 'text-emerald-700' : isUnstackable ? 'text-slate-500' : isEligible ? 'text-emerald-700' : 'text-slate-500'}">${isSelected ? L.applied : isUnstackable ? L.unstackable : isEligible ? L.eligible : L.needMore(formatVND(missing))}</span>
                             </div>
                             <div class="text-[11px] text-slate-600 mt-0.5 pl-5">${txt(sv.label)}</div>
                           </button>
@@ -1108,7 +1132,6 @@
               ` : ''}
             </div>
 
-            <!-- Transparent Order Summary -->
             <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-3 sticky top-20">
               <h2 class="text-sm font-bold text-slate-900">${L.costBreakdown}</h2>
               <div class="space-y-2 text-xs">
@@ -1128,6 +1151,12 @@
                   <span>${L.shipVoucherLabel(p.appliedShippingVoucher ? p.appliedShippingVoucher.code : L.none)}</span>
                   <span class="font-semibold ${p.shippingDiscount > 0 ? 'text-emerald-700' : 'text-slate-500'} tabular-nums">-${formatVND(p.shippingDiscount)}</span>
                 </div>
+                ${p.paymentBonus > 0 ? `
+                  <div class="flex justify-between text-slate-600">
+                    <span>${L.paymentPerkLabel}</span>
+                    <span class="font-semibold text-emerald-700 tabular-nums">-${formatVND(p.paymentBonus)}</span>
+                  </div>
+                ` : ''}
                 <div class="pt-2.5 border-t border-slate-200 flex justify-between items-baseline">
                   <div>
                     <div class="text-sm font-bold text-slate-900">${L.totalToPay}</div>
@@ -1162,7 +1191,6 @@
               <span class="text-xs text-slate-500">${L.checkoutSyncNote}</span>
             </div>
 
-            <!-- Delivery Address -->
             <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
               <div class="flex items-center justify-between mb-2">
                 <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
@@ -1186,7 +1214,6 @@
               `}
             </div>
 
-            <!-- Delivery Speed -->
             <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-2.5">
               <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <i data-lucide="truck" class="w-4 h-4 text-[#EE4D2D]"></i> ${L.deliveryOption}
@@ -1196,10 +1223,7 @@
                   const baseFee = speed === 'express' ? EXPRESS_SHIPPING_FEE : STANDARD_SHIPPING_FEE;
                   const bestSv = SHIPPING_VOUCHERS
                     .filter(sv => p.hasSelected && p.basketValue >= sv.minSpend && sv.methods.includes(speed))
-                    .reduce((best, curr) => {
-                      if (!best) return curr;
-                      return Math.min(baseFee, curr.maxDiscount) > Math.min(baseFee, best.maxDiscount) ? curr : best;
-                    }, null);
+                    .reduce((best, curr) => (!best || Math.min(baseFee, curr.maxDiscount) > Math.min(baseFee, best.maxDiscount)) ? curr : best, null);
                   const activeSv = state.autoApplyVoucher ? bestSv : p.appliedShippingVoucher;
                   const svSave = activeSv && activeSv.methods.includes(speed) ? Math.min(baseFee, activeSv.maxDiscount) : 0;
                   const netFee = Math.max(0, baseFee - svSave);
@@ -1222,7 +1246,6 @@
               </div>
             </div>
 
-            <!-- Payment Method -->
             <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-2.5">
               <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <i data-lucide="wallet" class="w-4 h-4 text-[#EE4D2D]"></i> ${L.paymentMethod}
@@ -1230,7 +1253,10 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 ${PAYMENT_METHODS.map(pm => `
                   <button type="button" data-payment-method="${pm.id}" class="text-left p-3 rounded-xl border transition ${state.paymentMethod === pm.id ? 'border-[#EE4D2D] bg-[#FFF5F2] ring-1 ring-[#EE4D2D]' : 'border-slate-200 hover:border-slate-300'}">
-                    <div class="text-xs font-bold text-slate-900">${txt(pm.name)}</div>
+                    <div class="flex items-center justify-between text-xs font-bold text-slate-900">
+                      <span>${txt(pm.name)}</span>
+                      ${pm.bonus > 0 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">-${formatVND(pm.bonus)}</span>` : ''}
+                    </div>
                     <div class="text-[11px] text-slate-600 mt-0.5">${txt(pm.desc)}</div>
                   </button>
                 `).join('')}
@@ -1238,7 +1264,6 @@
             </div>
           </div>
 
-          <!-- Right: Order Review -->
           <div class="lg:col-span-4">
             <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-3 sticky top-20">
               <h2 class="text-sm font-bold text-slate-900">${L.orderReview}</h2>
@@ -1274,6 +1299,12 @@
                   <span>${L.shipVoucherLabel(p.appliedShippingVoucher ? p.appliedShippingVoucher.code : L.none)}</span>
                   <span class="font-semibold text-emerald-700 tabular-nums">-${formatVND(p.shippingDiscount)}</span>
                 </div>
+                ${p.paymentBonus > 0 ? `
+                  <div class="flex justify-between text-slate-600">
+                    <span>${L.paymentPerkLabel}</span>
+                    <span class="font-semibold text-emerald-700 tabular-nums">-${formatVND(p.paymentBonus)}</span>
+                  </div>
+                ` : ''}
                 <div class="pt-2.5 border-t border-slate-200 flex justify-between items-baseline">
                   <div>
                     <div class="text-sm font-bold text-slate-900">${L.totalToPay}</div>
@@ -1281,6 +1312,11 @@
                   </div>
                   <span class="text-lg font-extrabold text-[#EE4D2D] tabular-nums">${formatVND(p.totalToPay)}</span>
                 </div>
+              </div>
+
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-700 flex items-center gap-2">
+                <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                <span>${L.trustBar}</span>
               </div>
 
               <button type="button" id="place-order-btn" class="w-full h-11 rounded-xl bg-[#EE4D2D] hover:bg-[#C2410C] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-xs transition">
@@ -1340,6 +1376,7 @@
               <div class="flex justify-between text-slate-600"><span>${L.orderVouchersLabel(order.orderVoucherCount)}</span><span class="text-emerald-700 tabular-nums">-${formatVND(order.orderVoucherDiscount)}</span></div>
               <div class="flex justify-between text-slate-600"><span>${L.shippingLabel(modeName)}</span><span class="tabular-nums">${formatVND(order.rawShippingFee)}</span></div>
               <div class="flex justify-between text-slate-600"><span>${L.shipVoucherLabel(order.shipVoucherCode || L.none)}</span><span class="text-emerald-700 tabular-nums">-${formatVND(order.shippingDiscount)}</span></div>
+              ${order.paymentBonus > 0 ? `<div class="flex justify-between text-slate-600"><span>${L.paymentPerkLabel}</span><span class="text-emerald-700 tabular-nums">-${formatVND(order.paymentBonus)}</span></div>` : ''}
               <div class="flex justify-between text-sm font-extrabold text-slate-900 pt-1.5 border-t border-slate-200">
                 <span>${L.totalPaid}</span>
                 <span class="text-[#EE4D2D] tabular-nums">${formatVND(order.totalToPay)}</span>
@@ -1373,16 +1410,11 @@
       if (window.lucide) window.lucide.createIcons();
     }
 
-    // --- Event Delegation ---
     document.addEventListener('click', (e) => {
       const target = e.target.closest('button, [data-nav-step]');
       if (!target) return;
 
-      if (target.dataset.setLang) {
-        state.lang = target.dataset.setLang;
-        render();
-        return;
-      }
+      if (target.dataset.setLang) { state.lang = target.dataset.setLang; render(); return; }
       if (target.id === 'brand-home-btn') { state.step = 'product'; render(); return; }
       if (target.id === 'toggle-inspector-btn') { state.inspectorOpen = !state.inspectorOpen; render(); return; }
       if (target.id === 'header-cart-btn' || target.id === 'go-to-cart-btn') { state.step = 'cart'; render(); return; }
@@ -1394,11 +1426,7 @@
       if (target.dataset.quickAdd) { addToCart(target.dataset.quickAdd, 1); return; }
       if (target.dataset.qtyMinus) {
         const entry = state.cart.find(c => c.id === target.dataset.qtyMinus);
-        if (entry) {
-          if (entry.qty > 1) entry.qty -= 1;
-          else state.cart = state.cart.filter(c => c.id !== entry.id);
-          render();
-        }
+        if (entry) { if (entry.qty > 1) entry.qty -= 1; else state.cart = state.cart.filter(c => c.id !== entry.id); render(); }
         return;
       }
       if (target.dataset.qtyPlus) {
@@ -1447,7 +1475,11 @@
       if (target.id === 'place-order-btn') {
         const p = calculatePricing();
         if (!p.hasSelected) return;
-        const appliedCodes = [...p.appliedOrderVouchers.map(v => v.code), p.appliedShippingVoucher ? p.appliedShippingVoucher.code : null].filter(Boolean);
+        const appliedCodes = [
+          ...p.appliedOrderVouchers.map(v => v.code),
+          p.appliedShippingVoucher ? p.appliedShippingVoucher.code : null,
+          p.paymentBonus > 0 ? 'PAY5K' : null
+        ].filter(Boolean);
         state.lastOrder = {
           orderId: 'SP-' + Math.floor(100000 + Math.random() * 900000),
           items: p.selectedEntries.map(e => {
@@ -1460,6 +1492,7 @@
           rawShippingFee: p.rawShippingFee,
           shipVoucherCode: p.appliedShippingVoucher ? p.appliedShippingVoucher.code : null,
           shippingDiscount: p.shippingDiscount,
+          paymentBonus: p.paymentBonus,
           totalSaved: p.totalSaved,
           totalToPay: p.totalToPay,
           deliverySpeed: state.deliverySpeed,
