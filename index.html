@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shopee Order Conversion Prototype — Team TUNA (H4TF PMA 2026)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            shopee: {
+              orange: '#EE4D2D',
+              deep: '#C2410C',
+              navy: '#0D2146',
+              peach: '#FCD0C7',
+              gold: '#E0A800'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background-color: #F8FAFC; color: #0F172A; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-[#EE4D2D] text-white shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button type="button" id="brand-home-btn" class="flex items-center gap-2 text-left focus:outline-none">
+          <div class="w-8 h-8 rounded-lg bg-white text-[#EE4D2D] flex items-center justify-center font-extrabold text-lg shadow-sm shrink-0">S</div>
+          <div class="leading-tight truncate">
+            <div class="font-bold text-sm sm:text-base tracking-tight">Shopee <span class="font-normal opacity-90">| Smart Checkout</span></div>
+            <div class="text-[11px] opacity-85 hidden sm:block">Team TUNA • Real Needs, Real Orders</div>
+          </div>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" id="toggle-inspector-btn" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0D2146] hover:bg-[#163266] text-white text-xs font-medium transition">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">PM Logic Inspector</span>
+          <span class="sm:hidden">Logic</span>
+        </button>
+        <button type="button" id="header-cart-btn" class="relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition">
+          <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+          <span>Cart</span>
+          <span id="header-cart-badge" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-[#E0A800] text-[#0D2146] text-[11px] font-bold tabular-nums">1</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- PM Logic Inspector Drawer -->
+    <div id="pm-inspector" class="hidden bg-[#0D2146] text-white border-t border-white/10">
+      <div class="max-w-5xl mx-auto px-4 py-3 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="font-semibold text-[#FCD0C7] flex items-center gap-1.5">
+            <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
+            Live State &amp; Calculation Inspector (Gen Z Cart-to-Order Focus)
+          </div>
+          <span class="text-white/75">Freeship Threshold: <strong class="text-white tabular-nums">150,000 VND</strong> • Base Shipping: <strong class="text-white tabular-nums">24,000 VND</strong></span>
+        </div>
+        <div id="inspector-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Stepper Navigation -->
+  <nav aria-label="Checkout progress" class="bg-white border-b border-slate-200">
+    <div class="max-w-5xl mx-auto px-4 py-2.5">
+      <ol id="stepper-list" class="flex items-center justify-between gap-1 sm:gap-3 text-xs sm:text-sm"></ol>
+    </div>
+  </nav>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Main Content -->
+  <main id="app-main" class="flex-1 max-w-5xl w-full mx-auto px-4 py-5"></main>
+
+  <!-- Cancel Order Confirmation Modal (In-page, sandbox-safe) -->
+  <div id="cancel-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-[#FCD0C7] text-[#C2410C] flex items-center justify-center shrink-0">
+          <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="font-bold text-slate-900 text-base">Cancel Order Within 24h?</h3>
+          <p class="text-sm text-slate-600 mt-1">No penalty applies within the 24-hour buyer protection window. Your payment authorization will be released immediately.</p>
+        </div>
+      </div>
+      <div class="mt-4">
+        <label for="cancel-reason-select" class="block text-xs font-medium text-slate-700 mb-1">Optional reason (helps us reduce order regret)</label>
+        <select id="cancel-reason-select" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#EE4D2D]">
+          <option value="Changed mind / don't need it right now">Changed mind / don't need it right now</option>
+          <option value="Want to adjust items or payment method">Want to adjust items or payment method</option>
+          <option value="Found a better option">Found a better option</option>
+        </select>
+      </div>
+      <div class="mt-5 flex items-center justify-end gap-2">
+        <button type="button" id="cancel-modal-keep" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50">Keep Order</button>
+        <button type="button" id="cancel-modal-confirm" class="px-4 py-2 rounded-lg bg-[#C2410C] hover:bg-[#EE4D2D] text-white text-sm font-semibold">Confirm Cancellation</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- Grounded Catalog & Constants (VND, aligned with Visit Sample distributions) ---
+    const FREESHIP_THRESHOLD = 150000;
+    const BASE_SHIPPING_FEE = 24000;
+    const EXPRESS_SURCHARGE = 10000;
+
+    const PRODUCTS = [
+      {
+        id: 'p1',
+        name: 'Minimalist Gentle Gel Cleanser (150ml)',
+        category: 'Beauty',
+        price: 119000,
+        rating: '4.9',
+        sold: '1,240',
+        deliveryDays: '2-3 days',
+        specs: 'pH 5.5 balanced • Fragrance-free • Suitable for daily sensitive skin',
+        reviewQuote: 'Gentle on skin, no tight feeling after washing. Arrived sealed.',
+        accentBg: '#FCD0C7',
+        accentFg: '#C2410C',
+        icon: 'sparkles'
+      },
+      {
+        id: 'p2',
+        name: 'Everyday Cotton Crew Socks (3-Pack)',
+        category: 'Fashion',
+        price: 89000,
+        rating: '4.8',
+        sold: '2,180',
+        deliveryDays: '2-3 days',
+        specs: '80% combed cotton • Breathable rib cuff • Free size (EU 36-42)',
+        reviewQuote: 'Thick enough for daily walking, keeps shape after washing.',
+        accentBg: '#E2E8F0',
+        accentFg: '#0D2146',
+        icon: 'shirt'
+      },
+      {
+        id: 'p3',
+        name: 'Organic Oat & Soy Milk (1L x 2)',
+        category: 'Daily Essentials',
+        price: 68000,
+        rating: '4.9',
+        sold: '980',
+        deliveryDays: '1-2 days',
+        specs: 'No added sugar • Plant-based pantry staple • 6-month shelf life',
+        reviewQuote: 'Great for morning coffee and quick breakfast, well-packed.',
+        accentBg: '#FEF3C7',
+        accentFg: '#B45309',
+        icon: 'cup-soda'
+      },
+      {
+        id: 'p4',
+        name: 'Ceramic Insulated Tumbler (450ml)',
+        category: 'Home & Living',
+        price: 165000,
+        rating: '4.8',
+        sold: '640',
+        deliveryDays: '3 days',
+        specs: 'Ceramic-lined interior • Keeps cold 12h / hot 6h • Leak-proof lid',
+        reviewQuote: 'Zero metallic taste for iced tea, fits standard bike/desk holders.',
+        accentBg: '#DBEAFE',
+        accentFg: '#0D2146',
+        icon: 'coffee'
+      }
+    ];
+
+    const REPLENISHERS = [
+      {
+        id: 'r1',
+        name: 'Herbal Fresh Toothpaste (120g)',
+        category: 'Daily Essentials',
+        price: 35000,
+        rating: '4.9',
+        sold: '3,410',
+        deliveryDays: '2-3 days',
+        specs: 'Fluoride protection • Daily household essential',
+        reviewQuote: 'Fresh mint taste, great everyday staple.',
+        accentBg: '#DCFCE7',
+        accentFg: '#166534',
+        icon: 'package-plus'
+      },
+      {
+        id: 'r2',
+        name: 'Unbleached Facial Cotton Pads (120ct)',
+        category: 'Daily Essentials',
+        price: 29000,
+        rating: '4.8',
+        sold: '4,120',
+        deliveryDays: '2-3 days',
+        specs: '100% pure cotton • Lint-free stitched edges',
+        reviewQuote: 'Soft and sturdy, does not tear when wet.',
+        accentBg: '#FCD0C7',
+        accentFg: '#C2410C',
+        icon: 'layers'
+      }
+    ];
+
+    const ALL_ITEMS = [...PRODUCTS, ...REPLENISHERS];
+
+    const VOUCHERS = [
+      { id: 'V5', code: 'SHOP5K', discount: 5000, minSpend: 0, label: '5,000 VND off any order' },
+      { id: 'V10', code: 'SAVE10K', discount: 10000, minSpend: 120000, label: '10,000 VND off orders from 120,000 VND' },
+      { id: 'V20', code: 'SAVE20K', discount: 20000, minSpend: 200000, label: '20,000 VND off orders from 200,000 VND' }
+    ];
+
+    const PAYMENT_METHODS = [
+      { id: 'ShopeePay', name: 'ShopeePay', desc: 'Instant wallet payment, zero fee' },
+      { id: 'Cash on delivery', name: 'Cash on delivery (COD)', desc: 'Pay in cash when your parcel arrives' },
+      { id: 'Bank transfer', name: 'Bank transfer', desc: 'VietQR / instant domestic transfer' },
+      { id: 'Card', name: 'Credit / Debit Card', desc: 'Visa, Mastercard, JCB' },
+      { id: 'SPayLater', name: 'SPayLater', desc: 'Pay next month (transparent 0% 1-month option)' }
+    ];
+
+    // --- Application State ---
+    const state = {
+      step: 'product', // 'product' | 'cart' | 'checkout' | 'confirmation'
+      activeProductId: 'p1',
+      productQty: 1,
+      inspectorOpen: false,
+      cart: [
+        { id: 'p1', qty: 1, selected: true }
+      ],
+      autoApplyVoucher: true,
+      manualVoucherId: null, // used only when autoApplyVoucher is false
+      voucherDrawerOpen: false,
+      deliverySpeed: 'standard', // 'standard' | 'express'
+      paymentMethod: 'ShopeePay',
+      address: {
+        name: 'Minh Anh Nguyen',
+        phone: '0903 456 789',
+        line: 'Block B, VNU-HCM Dormitory, Linh Trung, Thu Duc, Ho Chi Minh City'
+      },
+      editingAddress: false,
+      lastOrder: null,
+      orderCancelled: false,
+      cancelReason: ''
+    };
+
+    // --- Helpers ---
+    function formatVND(amount) {
+      return Math.round(amount).toLocaleString('en-US') + ' VND';
+    }
+
+    function getItemById(id) {
+      return ALL_ITEMS.find(item => item.id === id);
+    }
+
+    function getCartTotalQty() {
+      return state.cart.reduce((sum, entry) => sum + entry.qty, 0);
+    }
+
+    function calculatePricing() {
+      const selectedEntries = state.cart.filter(e => e.selected && e.qty > 0);
+      const basketValue = selectedEntries.reduce((sum, entry) => {
+        const item = getItemById(entry.id);
+        return sum + (item ? item.price * entry.qty : 0);
+      }, 0);
+
+      const hasSelected = selectedEntries.length > 0 && basketValue > 0;
+      const missingForFreeship = hasSelected ? Math.max(0, FREESHIP_THRESHOLD - basketValue) : FREESHIP_THRESHOLD;
+      const freeshipMet = hasSelected && missingForFreeship === 0;
+
+      const baseShipping = !hasSelected ? 0 : (freeshipMet ? 0 : BASE_SHIPPING_FEE);
+      const expressFee = (hasSelected && state.deliverySpeed === 'express') ? EXPRESS_SURCHARGE : 0;
+      const shippingFee = baseShipping + expressFee;
+      const freeshipSaved = freeshipMet ? BASE_SHIPPING_FEE : 0;
+
+      // Eligible vouchers
+      const eligibleVouchers = VOUCHERS.filter(v => hasSelected && basketValue >= v.minSpend);
+      const bestVoucher = eligibleVouchers.length > 0
+        ? eligibleVouchers.reduce((best, curr) => curr.discount > best.discount ? curr : best, eligibleVouchers[0])
+        : null;
+
+      let appliedVoucher = null;
+      if (hasSelected) {
+        if (state.autoApplyVoucher) {
+          appliedVoucher = bestVoucher;
+        } else if (state.manualVoucherId) {
+          const found = eligibleVouchers.find(v => v.id === state.manualVoucherId);
+          appliedVoucher = found || null;
+        }
+      }
+
+      const voucherDiscount = appliedVoucher ? appliedVoucher.discount : 0;
+      const totalToPay = hasSelected ? Math.max(0, basketValue - voucherDiscount + shippingFee) : 0;
+
+      return {
+        selectedEntries,
+        hasSelected,
+        basketValue,
+        missingForFreeship,
+        freeshipMet,
+        baseShipping,
+        expressFee,
+        shippingFee,
+        freeshipSaved,
+        eligibleVouchers,
+        bestVoucher,
+        appliedVoucher,
+        voucherDiscount,
+        totalToPay
+      };
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'pointer-events-auto bg-[#0D2146] text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 transition-opacity duration-300';
+      toast.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4 text-[#E0A800] shrink-0"></i><span>${message}</span>`;
+      container.appendChild(toast);
+      if (window.lucide) window.lucide.createIcons();
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 2400);
+    }
+
+    function addToCart(productId, qty) {
+      const existing = state.cart.find(e => e.id === productId);
+      if (existing) {
+        existing.qty += qty;
+        existing.selected = true;
+      } else {
+        state.cart.push({ id: productId, qty: qty, selected: true });
+      }
+      const item = getItemById(productId);
+      showToast(`Added ${qty}x ${item ? item.name : 'item'} to Cart`);
+      render();
+    }
+
+    // --- Render Functions ---
+    function renderHeaderAndStepper() {
+      const badge = document.getElementById('header-cart-badge');
+      badge.textContent = getCartTotalQty();
+
+      const inspector = document.getElementById('pm-inspector');
+      if (state.inspectorOpen) {
+        inspector.classList.remove('hidden');
+        const p = calculatePricing();
+        document.getElementById('inspector-grid').innerHTML = `
+          <div class="bg-white/10 rounded-lg p-2">
+            <div class="text-white/70 text-[11px]">Basket Value</div>
+            <div class="font-bold tabular-nums">${formatVND(p.basketValue)}</div>
+          </div>
+          <div class="bg-white/10 rounded-lg p-2">
+            <div class="text-white/70 text-[11px]">Missing for Freeship</div>
+            <div class="font-bold tabular-nums ${p.freeshipMet ? 'text-emerald-300' : 'text-[#FCD0C7]'}">${p.hasSelected ? formatVND(p.missingForFreeship) : formatVND(FREESHIP_THRESHOLD)}</div>
+          </div>
+          <div class="bg-white/10 rounded-lg p-2">
+            <div class="text-white/70 text-[11px]">Shipping Fee</div>
+            <div class="font-bold tabular-nums">${formatVND(p.shippingFee)}</div>
+          </div>
+          <div class="bg-white/10 rounded-lg p-2">
+            <div class="text-white/70 text-[11px]">Applied Voucher</div>
+            <div class="font-bold tabular-nums text-[#E0A800]">${p.appliedVoucher ? `${p.appliedVoucher.code} (-${formatVND(p.voucherDiscount)})` : 'None (0 VND)'}</div>
+          </div>
+          <div class="bg-white/15 rounded-lg p-2 border border-white/20">
+            <div class="text-white/80 text-[11px]">Total to Pay</div>
+            <div class="font-extrabold tabular-nums text-white">${formatVND(p.totalToPay)}</div>
+          </div>
+        `;
+      } else {
+        inspector.classList.add('hidden');
+      }
+
+      const steps = [
+        { id: 'product', num: 1, label: 'Product' },
+        { id: 'cart', num: 2, label: 'Cart' },
+        { id: 'checkout', num: 3, label: 'Checkout' },
+        { id: 'confirmation', num: 4, label: 'Order Placed' }
+      ];
+      const currentIdx = steps.findIndex(s => s.id === state.step);
+
+      const stepperHtml = steps.map((s, idx) => {
+        const isCurrent = s.id === state.step;
+        const isDone = idx < currentIdx;
+        const canClick = s.id !== 'confirmation' || state.lastOrder !== null;
+        return `
+          <li class="flex-1 flex items-center ${idx < steps.length - 1 ? 'gap-1 sm:gap-2' : ''}">
+            <button type="button" data-nav-step="${s.id}" ${!canClick ? 'disabled' : ''} class="flex items-center gap-1.5 sm:gap-2 px-2 py-1 rounded-lg transition ${isCurrent ? 'bg-[#FCD0C7]/60 text-[#C2410C] font-bold' : isDone ? 'text-[#0D2146] font-semibold hover:bg-slate-100' : 'text-slate-400'} ${!canClick ? 'cursor-not-allowed' : 'cursor-pointer'}">
+              <span class="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ${isCurrent ? 'bg-[#EE4D2D] text-white' : isDone ? 'bg-[#0D2146] text-white' : 'bg-slate-200 text-slate-500'}">${isDone ? '✓' : s.num}</span>
+              <span class="truncate">${s.label}</span>
+            </button>
+            ${idx < steps.length - 1 ? '<div class="flex-1 h-px bg-slate-200 hidden sm:block"></div>' : ''}
+          </li>
+        `;
+      }).join('');
+      document.getElementById('stepper-list').innerHTML = stepperHtml;
+    }
+
+    function renderProductStep() {
+      const active = getItemById(state.activeProductId) || PRODUCTS[0];
+      const p = calculatePricing();
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Left: Product Showcase -->
+          <div class="lg:col-span-8 space-y-4">
+            <!-- Catalog Selector Strip -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-xs">
+              <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2.5 px-1">Select a Real-Need Product to Test</div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                ${PRODUCTS.map(item => {
+                  const isSel = item.id === active.id;
+                  return `
+                    <button type="button" data-select-product="${item.id}" class="text-left p-2.5 rounded-xl border transition ${isSel ? 'border-[#EE4D2D] bg-[#FCD0C7]/25 ring-1 ring-[#EE4D2D]' : 'border-slate-200 hover:border-slate-300 bg-white'}">
+                      <div class="text-[11px] font-medium text-slate-500">${item.category}</div>
+                      <div class="text-xs font-semibold text-slate-900 line-clamp-2 mt-0.5">${item.name}</div>
+                      <div class="text-xs font-bold text-[#EE4D2D] mt-1 tabular-nums">${formatVND(item.price)}</div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Active Product Detail Card -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-5">
+                <div class="sm:col-span-5">
+                  <div class="aspect-square rounded-2xl flex flex-col items-center justify-center p-6 border border-slate-100" style="background-color: ${active.accentBg}; color: ${active.accentFg};">
+                    <i data-lucide="${active.icon}" class="w-16 h-16 stroke-[1.5]"></i>
+                    <span class="mt-3 text-xs font-semibold px-2.5 py-1 rounded-full bg-white/80 text-slate-800">${active.category}</span>
+                  </div>
+                </div>
+                <div class="sm:col-span-7 flex flex-col justify-between">
+                  <div>
+                    <div class="flex items-center gap-2 text-xs text-slate-500">
+                      <span class="inline-flex items-center gap-1 font-semibold text-[#0D2146]">
+                        <i data-lucide="shield-check" class="w-3.5 h-3.5 text-[#EE4D2D]"></i> Shopee Mall Verified
+                      </span>
+                      <span>•</span>
+                      <span>${active.sold} sold</span>
+                    </div>
+                    <h1 class="text-lg sm:text-xl font-bold text-slate-900 mt-1.5">${active.name}</h1>
+                    <div class="mt-2 flex items-baseline gap-2">
+                      <span class="text-2xl font-extrabold text-[#EE4D2D] tabular-nums">${formatVND(active.price)}</span>
+                      <span class="text-xs text-slate-500">Transparent price • No hidden fees</span>
+                    </div>
+
+                    <div class="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-700 space-y-1.5">
+                      <div class="font-semibold text-slate-900 flex items-center gap-1.5">
+                        <i data-lucide="info" class="w-3.5 h-3.5 text-[#0D2146]"></i> Key Specs &amp; Delivery
+                      </div>
+                      <p>${active.specs}</p>
+                      <p class="text-slate-600">Estimated delivery: <strong class="text-slate-900">${active.deliveryDays}</strong> • Free shipping on carts from <strong>150,000 VND</strong>.</p>
+                    </div>
+
+                    <!-- Verified Review Summary (Addresses 15.6% Quality Uncertainty) -->
+                    <div class="mt-3 p-3 rounded-xl bg-amber-50/70 border border-amber-200/70 text-xs">
+                      <div class="flex items-center justify-between">
+                        <span class="font-semibold text-slate-900 flex items-center gap-1">
+                          <i data-lucide="star" class="w-3.5 h-3.5 fill-[#E0A800] text-[#E0A800]"></i> ${active.rating}/5.0 Verified Buyer Review
+                        </span>
+                        <span class="text-[11px] text-slate-500">Quality check</span>
+                      </div>
+                      <p class="text-slate-700 mt-1 italic">"${active.reviewQuote}"</p>
+                    </div>
+                  </div>
+
+                  <!-- Quantity & Add to Cart -->
+                  <div class="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center gap-3">
+                    <div class="flex items-center border border-slate-300 rounded-xl bg-white">
+                      <button type="button" id="prod-qty-minus" class="w-9 h-10 flex items-center justify-center text-slate-700 hover:bg-slate-100 rounded-l-xl font-bold" aria-label="Decrease quantity">-</button>
+                      <span id="prod-qty-val" class="w-10 text-center text-sm font-semibold tabular-nums">${state.productQty}</span>
+                      <button type="button" id="prod-qty-plus" class="w-9 h-10 flex items-center justify-center text-slate-700 hover:bg-slate-100 rounded-r-xl font-bold" aria-label="Increase quantity">+</button>
+                    </div>
+                    <button type="button" id="add-to-cart-btn" class="flex-1 min-w-[150px] h-10 px-4 rounded-xl bg-[#EE4D2D] hover:bg-[#C2410C] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-xs transition">
+                      <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+                      Add to Cart (${formatVND(active.price * state.productQty)})
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Live Cart Preview Card -->
+          <div class="lg:col-span-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs sticky top-20 space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+                  <i data-lucide="shopping-cart" class="w-4 h-4 text-[#EE4D2D]"></i> Your Cart (${getCartTotalQty()})
+                </h2>
+                <span class="text-xs font-semibold text-[#0D2146] tabular-nums">${formatVND(p.basketValue)}</span>
+              </div>
+
+              ${state.cart.length === 0 ? `
+                <p class="text-xs text-slate-500 py-3">Your cart is empty. Add an item to test Freeship &amp; Auto-Voucher logic.</p>
+              ` : `
+                <div class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                  ${state.cart.map(entry => {
+                    const item = getItemById(entry.id);
+                    if (!item) return '';
+                    return `
+                      <div class="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-slate-100 last:border-0">
+                        <div class="truncate">
+                          <div class="font-medium text-slate-800 truncate">${item.name}</div>
+                          <div class="text-slate-500 tabular-nums">${entry.qty} × ${formatVND(item.price)}</div>
+                        </div>
+                        <span class="font-semibold text-slate-900 shrink-0 tabular-nums">${formatVND(item.price * entry.qty)}</span>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+
+              <div class="p-3 rounded-xl ${p.freeshipMet ? 'bg-emerald-50 border border-emerald-200' : 'bg-[#FCD0C7]/35 border border-[#FCD0C7]'} text-xs">
+                ${p.freeshipMet ? `
+                  <div class="font-semibold text-emerald-800 flex items-center gap-1.5">
+                    <i data-lucide="truck" class="w-4 h-4"></i> Free Shipping Unlocked!
+                  </div>
+                ` : `
+                  <div class="font-semibold text-[#C2410C]">${formatVND(p.missingForFreeship)} away from Free Shipping</div>
+                `}
+                <div class="w-full h-2 bg-white/80 rounded-full overflow-hidden mt-2">
+                  <div class="h-full transition-all duration-300 ${p.freeshipMet ? 'bg-emerald-600' : 'bg-[#EE4D2D]'}" style="width: ${Math.min(100, Math.round((p.basketValue / FREESHIP_THRESHOLD) * 100))}%"></div>
+                </div>
+              </div>
+
+              <button type="button" id="go-to-cart-btn" class="w-full h-10 rounded-xl bg-[#0D2146] hover:bg-[#163266] text-white text-sm font-semibold flex items-center justify-center gap-2 transition">
+                <span>View Cart &amp; Vouchers</span>
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCartStep() {
+      const p = calculatePricing();
+      const progressPct = p.hasSelected ? Math.min(100, Math.round((p.basketValue / FREESHIP_THRESHOLD) * 100)) : 0;
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Left: Cart Items & Real-Need Freeship Helper -->
+          <div class="lg:col-span-8 space-y-4">
+            <div class="flex items-center justify-between">
+              <button type="button" data-nav-step="product" class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D2146] hover:text-[#EE4D2D]">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i> Back to Products
+              </button>
+              <span class="text-xs text-slate-500">All prices &amp; shipping shown transparently</span>
+            </div>
+
+            <!-- Smart Freeship Progress Banner -->
+            <div class="bg-white rounded-2xl border ${p.freeshipMet ? 'border-emerald-300' : 'border-[#FCD0C7]'} p-4 shadow-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-9 h-9 rounded-xl ${p.freeshipMet ? 'bg-emerald-100 text-emerald-700' : 'bg-[#FCD0C7] text-[#C2410C]'} flex items-center justify-center shrink-0">
+                    <i data-lucide="truck" class="w-5 h-5"></i>
+                  </div>
+                  <div>
+                    <div class="text-sm font-bold text-slate-900">
+                      ${!p.hasSelected
+                        ? 'Select items to unlock Free Shipping (150,000 VND)'
+                        : p.freeshipMet
+                          ? 'Free Standard Shipping Unlocked! (Saved 24,000 VND)'
+                          : `Add ${formatVND(p.missingForFreeship)} more for Free Shipping`}
+                    </div>
+                    <div class="text-xs text-slate-600">
+                      ${p.freeshipMet
+                        ? 'Your shipping fee is now 0 VND for Standard Delivery.'
+                        : 'Current shipping fee: 24,000 VND. Reach 150,000 VND to waive it.'}
+                    </div>
+                  </div>
+                </div>
+                <span class="text-xs font-bold tabular-nums px-2.5 py-1 rounded-full ${p.freeshipMet ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'}">${progressPct}%</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mt-3">
+                <div class="h-full transition-all duration-300 ${p.freeshipMet ? 'bg-emerald-600' : 'bg-[#EE4D2D]'}" style="width: ${progressPct}%"></div>
+              </div>
+
+              <!-- Optional Real-Need Daily Essentials Add-ons (only when unmet) -->
+              ${!p.freeshipMet && p.hasSelected ? `
+                <div class="mt-3 pt-3 border-t border-slate-100">
+                  <div class="text-xs font-semibold text-slate-700 mb-2">Need any daily essentials? Add only what you use:</div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    ${REPLENISHERS.map(rep => `
+                      <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                        <div class="min-w-0">
+                          <div class="text-xs font-semibold text-slate-900 truncate">${rep.name}</div>
+                          <div class="text-[11px] text-[#EE4D2D] font-bold tabular-nums">${formatVND(rep.price)}</div>
+                        </div>
+                        <button type="button" data-quick-add="${rep.id}" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-white border border-[#EE4D2D] text-[#EE4D2D] hover:bg-[#EE4D2D] hover:text-white text-xs font-semibold transition">
+                          + Add
+                        </button>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Cart Items List -->
+            <div class="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 shadow-xs">
+              ${state.cart.length === 0 ? `
+                <div class="p-8 text-center">
+                  <p class="text-sm text-slate-600 mb-3">Your cart is currently empty.</p>
+                  <button type="button" data-nav-step="product" class="px-4 py-2 rounded-xl bg-[#EE4D2D] text-white text-sm font-semibold">Browse Products</button>
+                </div>
+              ` : state.cart.map(entry => {
+                const item = getItemById(entry.id);
+                if (!item) return '';
+                return `
+                  <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-start sm:items-center gap-3 min-w-0">
+                      <input type="checkbox" data-toggle-item="${entry.id}" ${entry.selected ? 'checked' : ''} class="mt-1 sm:mt-0 w-4 h-4 accent-[#EE4D2D] rounded cursor-pointer shrink-0" aria-label="Select ${item.name}" />
+                      <div class="w-12 h-12 rounded-xl flex items-center justify-center shrink-0" style="background-color: ${item.accentBg}; color: ${item.accentFg};">
+                        <i data-lucide="${item.icon}" class="w-6 h-6"></i>
+                      </div>
+                      <div class="min-w-0">
+                        <div class="text-[11px] font-medium text-slate-500">${item.category}</div>
+                        <div class="text-sm font-semibold text-slate-900 truncate">${item.name}</div>
+                        <div class="text-xs font-bold text-[#EE4D2D] tabular-nums mt-0.5">${formatVND(item.price)}</div>
+                      </div>
+                    </div>
+
+                    <div class="flex items-center justify-between sm:justify-end gap-4 pl-7 sm:pl-0">
+                      <div class="flex items-center border border-slate-300 rounded-lg bg-white">
+                        <button type="button" data-qty-minus="${entry.id}" class="w-8 h-8 flex items-center justify-center text-slate-700 hover:bg-slate-100 rounded-l-lg font-bold" aria-label="Decrease quantity">-</button>
+                        <span class="w-9 text-center text-xs font-semibold tabular-nums">${entry.qty}</span>
+                        <button type="button" data-qty-plus="${entry.id}" class="w-8 h-8 flex items-center justify-center text-slate-700 hover:bg-slate-100 rounded-r-lg font-bold" aria-label="Increase quantity">+</button>
+                      </div>
+                      <div class="text-right min-w-[90px]">
+                        <div class="text-xs font-bold text-slate-900 tabular-nums">${formatVND(item.price * entry.qty)}</div>
+                        <button type="button" data-remove-item="${entry.id}" class="text-[11px] text-slate-400 hover:text-[#C2410C] font-medium mt-0.5">Remove</button>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Right: Auto-Apply Voucher & Cost Breakdown -->
+          <div class="lg:col-span-4 space-y-4">
+            <!-- Auto-Apply Voucher Card -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="ticket" class="w-4 h-4 text-[#EE4D2D]"></i>
+                  <span class="text-sm font-bold text-slate-900">Shopee Vouchers</span>
+                </div>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-semibold text-[#0D2146]">
+                  <input type="checkbox" id="auto-voucher-toggle" ${state.autoApplyVoucher ? 'checked' : ''} class="w-4 h-4 accent-[#EE4D2D] rounded" />
+                  <span>Auto-Apply Best</span>
+                </label>
+              </div>
+
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                ${p.appliedVoucher ? `
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-[#0D2146]">${p.appliedVoucher.code} Applied</span>
+                    <span class="font-bold text-emerald-700 tabular-nums">-${formatVND(p.voucherDiscount)}</span>
+                  </div>
+                  <div class="text-slate-600 mt-0.5">${p.appliedVoucher.label}</div>
+                ` : `
+                  <div class="text-slate-600">${p.hasSelected ? 'No voucher selected.' : 'Select an item to apply vouchers.'}</div>
+                `}
+              </div>
+
+              <button type="button" id="toggle-voucher-list-btn" class="w-full text-xs font-semibold text-[#EE4D2D] hover:text-[#C2410C] flex items-center justify-between py-1">
+                <span>${state.voucherDrawerOpen ? 'Hide Voucher Options' : 'Compare / Switch Vouchers'}</span>
+                <i data-lucide="${state.voucherDrawerOpen ? 'chevron-up' : 'chevron-down'}" class="w-4 h-4"></i>
+              </button>
+
+              ${state.voucherDrawerOpen ? `
+                <div class="space-y-2 pt-1">
+                  ${VOUCHERS.map(v => {
+                    const isEligible = p.hasSelected && p.basketValue >= v.minSpend;
+                    const isSelected = p.appliedVoucher && p.appliedVoucher.id === v.id;
+                    const missing = Math.max(0, v.minSpend - p.basketValue);
+                    return `
+                      <button type="button" data-pick-voucher="${v.id}" ${!isEligible ? 'disabled' : ''} class="w-full text-left p-2.5 rounded-xl border text-xs transition ${isSelected ? 'border-[#EE4D2D] bg-[#FCD0C7]/25' : isEligible ? 'border-slate-200 hover:border-slate-300 bg-white' : 'border-slate-100 bg-slate-50 opacity-65 cursor-not-allowed'}">
+                        <div class="flex items-center justify-between font-bold">
+                          <span class="text-slate-900">${v.code} (-${formatVND(v.discount)})</span>
+                          <span class="${isSelected ? 'text-[#EE4D2D]' : isEligible ? 'text-emerald-700' : 'text-slate-500'}">${isSelected ? 'Applied' : isEligible ? 'Eligible' : `Need +${formatVND(missing)}`}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-600 mt-0.5">${v.label}</div>
+                      </button>
+                    `;
+                  }).join('')}
+                  <button type="button" data-pick-voucher="NONE" class="w-full text-center py-1.5 rounded-lg border border-slate-200 text-[11px] font-medium text-slate-600 hover:bg-slate-50">Remove Voucher</button>
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Transparent Order Summary -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3 sticky top-20">
+              <h2 class="text-sm font-bold text-slate-900">Transparent Cost Breakdown</h2>
+              <div class="space-y-2 text-xs">
+                <div class="flex justify-between text-slate-600">
+                  <span>Basket Value (${p.selectedEntries.reduce((s, e) => s + e.qty, 0)} items)</span>
+                  <span class="font-semibold text-slate-900 tabular-nums">${formatVND(p.basketValue)}</span>
+                </div>
+                <div class="flex justify-between text-slate-600">
+                  <span>Voucher Discount</span>
+                  <span class="font-semibold ${p.voucherDiscount > 0 ? 'text-emerald-700' : 'text-slate-500'} tabular-nums">-${formatVND(p.voucherDiscount)}</span>
+                </div>
+                <div class="flex justify-between text-slate-600">
+                  <span>Shipping Fee (Standard)</span>
+                  <span class="font-semibold ${p.freeshipMet ? 'text-emerald-700' : 'text-slate-900'} tabular-nums">${p.hasSelected ? (p.baseShipping === 0 ? 'FREE (0 VND)' : formatVND(p.baseShipping)) : '0 VND'}</span>
+                </div>
+                <div class="pt-2.5 border-t border-slate-200 flex justify-between items-baseline">
+                  <span class="text-sm font-bold text-slate-900">Total to Pay</span>
+                  <span class="text-lg font-extrabold text-[#EE4D2D] tabular-nums">${formatVND(p.totalToPay)}</span>
+                </div>
+              </div>
+
+              <button type="button" id="proceed-checkout-btn" ${!p.hasSelected ? 'disabled' : ''} class="w-full h-11 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition ${p.hasSelected ? 'bg-[#EE4D2D] hover:bg-[#C2410C] text-white shadow-xs' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}">
+                <span>Proceed to Checkout</span>
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCheckoutStep() {
+      const p = calculatePricing();
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Left: Address, Delivery & Payment -->
+          <div class="lg:col-span-8 space-y-4">
+            <div class="flex items-center justify-between">
+              <button type="button" data-nav-step="cart" class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D2146] hover:text-[#EE4D2D]">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i> Back to Cart
+              </button>
+              <span class="text-xs text-slate-500">All changes stay synced with your Cart</span>
+            </div>
+
+            <!-- Delivery Address -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+              <div class="flex items-center justify-between mb-2">
+                <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <i data-lucide="map-pin" class="w-4 h-4 text-[#EE4D2D]"></i> Delivery Address
+                </h2>
+                <button type="button" id="toggle-edit-address-btn" class="text-xs font-semibold text-[#EE4D2D] hover:text-[#C2410C]">
+                  ${state.editingAddress ? 'Save Address' : 'Change'}
+                </button>
+              </div>
+              ${state.editingAddress ? `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-2 text-xs">
+                  <input type="text" id="addr-name-input" value="${state.address.name}" class="rounded-lg border border-slate-300 px-3 py-2" placeholder="Recipient Name" />
+                  <input type="text" id="addr-phone-input" value="${state.address.phone}" class="rounded-lg border border-slate-300 px-3 py-2" placeholder="Phone Number" />
+                  <input type="text" id="addr-line-input" value="${state.address.line}" class="sm:col-span-2 rounded-lg border border-slate-300 px-3 py-2" placeholder="Street / Dorm / City" />
+                </div>
+              ` : `
+                <div class="text-xs text-slate-700 space-y-0.5">
+                  <div class="font-semibold text-slate-900">${state.address.name} • ${state.address.phone}</div>
+                  <div>${state.address.line}</div>
+                </div>
+              `}
+            </div>
+
+            <!-- Delivery Speed -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2.5">
+              <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="truck" class="w-4 h-4 text-[#EE4D2D]"></i> Delivery Option
+              </h2>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button type="button" data-delivery-speed="standard" class="text-left p-3 rounded-xl border transition ${state.deliverySpeed === 'standard' ? 'border-[#EE4D2D] bg-[#FCD0C7]/25' : 'border-slate-200 hover:border-slate-300'}">
+                  <div class="flex justify-between items-center text-xs font-bold text-slate-900">
+                    <span>Standard (3 days)</span>
+                    <span class="${p.freeshipMet ? 'text-emerald-700' : 'text-slate-900'} tabular-nums">${p.freeshipMet ? 'FREE' : formatVND(BASE_SHIPPING_FEE)}</span>
+                  </div>
+                  <div class="text-[11px] text-slate-600 mt-1">Eligible for 150,000 VND Freeship</div>
+                </button>
+                <button type="button" data-delivery-speed="express" class="text-left p-3 rounded-xl border transition ${state.deliverySpeed === 'express' ? 'border-[#EE4D2D] bg-[#FCD0C7]/25' : 'border-slate-200 hover:border-slate-300'}">
+                  <div class="flex justify-between items-center text-xs font-bold text-slate-900">
+                    <span>Express (1-2 days)</span>
+                    <span class="text-slate-900 tabular-nums">+${formatVND(EXPRESS_SURCHARGE)}</span>
+                  </div>
+                  <div class="text-[11px] text-slate-600 mt-1">Priority dispatch (+10,000 VND surcharge)</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Payment Method -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2.5">
+              <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="wallet" class="w-4 h-4 text-[#EE4D2D]"></i> Payment Method
+              </h2>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${PAYMENT_METHODS.map(pm => `
+                  <button type="button" data-payment-method="${pm.id}" class="text-left p-3 rounded-xl border transition ${state.paymentMethod === pm.id ? 'border-[#EE4D2D] bg-[#FCD0C7]/25 ring-1 ring-[#EE4D2D]' : 'border-slate-200 hover:border-slate-300'}">
+                    <div class="text-xs font-bold text-slate-900">${pm.name}</div>
+                    <div class="text-[11px] text-slate-600 mt-0.5">${pm.desc}</div>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Final Review & Place Order -->
+          <div class="lg:col-span-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3 sticky top-20">
+              <h2 class="text-sm font-bold text-slate-900">Order Review</h2>
+              <div class="space-y-1.5 max-h-40 overflow-y-auto text-xs border-b border-slate-100 pb-2.5">
+                ${p.selectedEntries.map(entry => {
+                  const item = getItemById(entry.id);
+                  return `
+                    <div class="flex justify-between gap-2">
+                      <span class="text-slate-700 truncate">${entry.qty}× ${item.name}</span>
+                      <span class="font-semibold text-slate-900 shrink-0 tabular-nums">${formatVND(item.price * entry.qty)}</span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+
+              <div class="space-y-1.5 text-xs">
+                <div class="flex justify-between text-slate-600">
+                  <span>Basket Value</span>
+                  <span class="font-semibold text-slate-900 tabular-nums">${formatVND(p.basketValue)}</span>
+                </div>
+                <div class="flex justify-between text-slate-600">
+                  <span>Voucher (${p.appliedVoucher ? p.appliedVoucher.code : 'None'})</span>
+                  <span class="font-semibold text-emerald-700 tabular-nums">-${formatVND(p.voucherDiscount)}</span>
+                </div>
+                <div class="flex justify-between text-slate-600">
+                  <span>Shipping (${state.deliverySpeed === 'express' ? 'Express' : 'Standard'})</span>
+                  <span class="font-semibold text-slate-900 tabular-nums">${p.shippingFee === 0 ? 'FREE (0 VND)' : formatVND(p.shippingFee)}</span>
+                </div>
+                <div class="pt-2.5 border-t border-slate-200 flex justify-between items-baseline">
+                  <span class="text-sm font-bold text-slate-900">Total to Pay</span>
+                  <span class="text-lg font-extrabold text-[#EE4D2D] tabular-nums">${formatVND(p.totalToPay)}</span>
+                </div>
+              </div>
+
+              <button type="button" id="place-order-btn" class="w-full h-11 rounded-xl bg-[#EE4D2D] hover:bg-[#C2410C] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-xs transition">
+                <i data-lucide="check-circle" class="w-4 h-4"></i>
+                <span>Place Order</span>
+              </button>
+              <p class="text-[11px] text-slate-500 text-center">Free 24-hour cancellation guardrail included.</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderConfirmationStep() {
+      const order = state.lastOrder;
+      if (!order) return renderProductStep();
+      const totalSaved = order.voucherDiscount + order.freeshipSaved;
+
+      return `
+        <div class="max-w-2xl mx-auto bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-5">
+          <div class="flex items-start gap-4">
+            <div class="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${state.orderCancelled ? 'bg-slate-100 text-slate-600' : 'bg-emerald-100 text-emerald-700'}">
+              <i data-lucide="${state.orderCancelled ? 'x-circle' : 'check-circle-2'}" class="w-7 h-7"></i>
+            </div>
+            <div>
+              <div class="text-xs font-bold uppercase tracking-wider ${state.orderCancelled ? 'text-slate-500' : 'text-emerald-700'}">
+                ${state.orderCancelled ? 'Order Cancelled (24h Guardrail)' : 'Order Placed Successfully'}
+              </div>
+              <h1 class="text-xl font-extrabold text-slate-900 mt-0.5">Order #${order.orderId}</h1>
+              <p class="text-xs text-slate-600 mt-1">
+                ${state.orderCancelled
+                  ? `Cancelled without penalty. Reason: ${state.cancelReason}`
+                  : `Estimated delivery: ${order.deliveryLabel} • Paid via ${order.paymentMethod}`}
+              </p>
+            </div>
+          </div>
+
+          ${!state.orderCancelled && totalSaved > 0 ? `
+            <div class="p-3.5 rounded-xl bg-[#FCD0C7]/35 border border-[#FCD0C7] flex items-center justify-between text-xs">
+              <span class="font-semibold text-[#C2410C]">Transparent Savings Applied</span>
+              <span class="font-extrabold text-[#C2410C] tabular-nums">Saved ${formatVND(totalSaved)} (Voucher + Freeship)</span>
+            </div>
+          ` : ''}
+
+          <div class="rounded-xl border border-slate-200 p-4 space-y-2 text-xs">
+            <div class="font-bold text-slate-900 mb-1">Order Summary</div>
+            ${order.items.map(i => `
+              <div class="flex justify-between text-slate-700">
+                <span>${i.qty}× ${i.name}</span>
+                <span class="font-semibold text-slate-900 tabular-nums">${formatVND(i.price * i.qty)}</span>
+              </div>
+            `).join('')}
+            <div class="pt-2 border-t border-slate-100 space-y-1">
+              <div class="flex justify-between text-slate-600"><span>Basket Value</span><span class="tabular-nums">${formatVND(order.basketValue)}</span></div>
+              <div class="flex justify-between text-slate-600"><span>Voucher Discount</span><span class="text-emerald-700 tabular-nums">-${formatVND(order.voucherDiscount)}</span></div>
+              <div class="flex justify-between text-slate-600"><span>Shipping Fee</span><span class="tabular-nums">${order.shippingFee === 0 ? 'FREE (0 VND)' : formatVND(order.shippingFee)}</span></div>
+              <div class="flex justify-between text-sm font-extrabold text-slate-900 pt-1.5 border-t border-slate-200">
+                <span>Total Paid</span>
+                <span class="text-[#EE4D2D] tabular-nums">${formatVND(order.totalToPay)}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+            ${!state.orderCancelled ? `
+              <button type="button" id="open-cancel-modal-btn" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs sm:text-sm font-semibold">
+                Cancel Order (Free within 24h)
+              </button>
+            ` : '<div></div>'}
+            <button type="button" id="reset-flow-btn" class="px-5 py-2.5 rounded-xl bg-[#0D2146] hover:bg-[#163266] text-white text-xs sm:text-sm font-semibold flex items-center gap-2">
+              <i data-lucide="rotate-cw" class="w-4 h-4"></i>
+              <span>Start New Test Flow</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      renderHeaderAndStepper();
+      const main = document.getElementById('app-main');
+      if (state.step === 'product') main.innerHTML = renderProductStep();
+      else if (state.step === 'cart') main.innerHTML = renderCartStep();
+      else if (state.step === 'checkout') main.innerHTML = renderCheckoutStep();
+      else if (state.step === 'confirmation') main.innerHTML = renderConfirmationStep();
+
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    // --- Event Delegation ---
+    document.addEventListener('click', (e) => {
+      const target = e.target.closest('button, [data-nav-step]');
+      if (!target) return;
+
+      if (target.id === 'brand-home-btn') {
+        state.step = 'product';
+        render();
+        return;
+      }
+      if (target.id === 'toggle-inspector-btn') {
+        state.inspectorOpen = !state.inspectorOpen;
+        render();
+        return;
+      }
+      if (target.id === 'header-cart-btn' || target.id === 'go-to-cart-btn') {
+        state.step = 'cart';
+        render();
+        return;
+      }
+      if (target.dataset.navStep) {
+        if (target.disabled) return;
+        state.step = target.dataset.navStep;
+        render();
+        return;
+      }
+      if (target.dataset.selectProduct) {
+        state.activeProductId = target.dataset.selectProduct;
+        state.productQty = 1;
+        render();
+        return;
+      }
+      if (target.id === 'prod-qty-minus') {
+        state.productQty = Math.max(1, state.productQty - 1);
+        render();
+        return;
+      }
+      if (target.id === 'prod-qty-plus') {
+        state.productQty += 1;
+        render();
+        return;
+      }
+      if (target.id === 'add-to-cart-btn') {
+        addToCart(state.activeProductId, state.productQty);
+        return;
+      }
+      if (target.dataset.quickAdd) {
+        addToCart(target.dataset.quickAdd, 1);
+        return;
+      }
+      if (target.dataset.qtyMinus) {
+        const entry = state.cart.find(c => c.id === target.dataset.qtyMinus);
+        if (entry) {
+          if (entry.qty > 1) entry.qty -= 1;
+          else state.cart = state.cart.filter(c => c.id !== entry.id);
+          render();
+        }
+        return;
+      }
+      if (target.dataset.qtyPlus) {
+        const entry = state.cart.find(c => c.id === target.dataset.qtyPlus);
+        if (entry) {
+          entry.qty += 1;
+          entry.selected = true;
+          render();
+        }
+        return;
+      }
+      if (target.dataset.removeItem) {
+        state.cart = state.cart.filter(c => c.id !== target.dataset.removeItem);
+        render();
+        return;
+      }
+      if (target.id === 'toggle-voucher-list-btn') {
+        state.voucherDrawerOpen = !state.voucherDrawerOpen;
+        render();
+        return;
+      }
+      if (target.dataset.pickVoucher) {
+        if (target.disabled) return;
+        const vid = target.dataset.pickVoucher;
+        state.autoApplyVoucher = false;
+        state.manualVoucherId = vid === 'NONE' ? null : vid;
+        render();
+        return;
+      }
+      if (target.id === 'proceed-checkout-btn') {
+        if (!target.disabled) {
+          state.step = 'checkout';
+          render();
+        }
+        return;
+      }
+      if (target.id === 'toggle-edit-address-btn') {
+        if (state.editingAddress) {
+          const n = document.getElementById('addr-name-input')?.value.trim();
+          const ph = document.getElementById('addr-phone-input')?.value.trim();
+          const ln = document.getElementById('addr-line-input')?.value.trim();
+          if (n) state.address.name = n;
+          if (ph) state.address.phone = ph;
+          if (ln) state.address.line = ln;
+        }
+        state.editingAddress = !state.editingAddress;
+        render();
+        return;
+      }
+      if (target.dataset.deliverySpeed) {
+        state.deliverySpeed = target.dataset.deliverySpeed;
+        render();
+        return;
+      }
+      if (target.dataset.paymentMethod) {
+        state.paymentMethod = target.dataset.paymentMethod;
+        render();
+        return;
+      }
+      if (target.id === 'place-order-btn') {
+        const p = calculatePricing();
+        if (!p.hasSelected) return;
+        state.lastOrder = {
+          orderId: 'SP-' + Math.floor(100000 + Math.random() * 900000),
+          items: p.selectedEntries.map(e => {
+            const it = getItemById(e.id);
+            return { name: it.name, qty: e.qty, price: it.price };
+          }),
+          basketValue: p.basketValue,
+          voucherDiscount: p.voucherDiscount,
+          shippingFee: p.shippingFee,
+          freeshipSaved: p.freeshipSaved,
+          totalToPay: p.totalToPay,
+          paymentMethod: state.paymentMethod,
+          deliveryLabel: state.deliverySpeed === 'express' ? '1-2 business days (Express)' : '3 business days (Standard)'
+        };
+        state.orderCancelled = false;
+        state.step = 'confirmation';
+        render();
+        return;
+      }
+      if (target.id === 'open-cancel-modal-btn') {
+        document.getElementById('cancel-modal').classList.remove('hidden');
+        return;
+      }
+      if (target.id === 'cancel-modal-keep') {
+        document.getElementById('cancel-modal').classList.add('hidden');
+        return;
+      }
+      if (target.id === 'cancel-modal-confirm') {
+        state.orderCancelled = true;
+        state.cancelReason = document.getElementById('cancel-reason-select')?.value || 'Changed mind';
+        document.getElementById('cancel-modal').classList.add('hidden');
+        render();
+        return;
+      }
+      if (target.id === 'reset-flow-btn') {
+        state.step = 'product';
+        state.activeProductId = 'p1';
+        state.productQty = 1;
+        state.cart = [{ id: 'p1', qty: 1, selected: true }];
+        state.autoApplyVoucher = true;
+        state.manualVoucherId = null;
+        state.deliverySpeed = 'standard';
+        state.paymentMethod = 'ShopeePay';
+        state.lastOrder = null;
+        state.orderCancelled = false;
+        render();
+      }
+    });
+
+    document.addEventListener('change', (e) => {
+      if (e.target.dataset.toggleItem) {
+        const entry = state.cart.find(c => c.id === e.target.dataset.toggleItem);
+        if (entry) {
+          entry.selected = e.target.checked;
+          render();
+        }
+      } else if (e.target.id === 'auto-voucher-toggle') {
+        state.autoApplyVoucher = e.target.checked;
+        if (state.autoApplyVoucher) state.manualVoucherId = null;
+        render();
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', render);
+  </script>
+</body>
+</html>
